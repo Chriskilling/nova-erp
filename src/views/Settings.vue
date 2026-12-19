@@ -1,10 +1,13 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { useUnsaved } from '../unsaved'
+import { computed, ref } from 'vue'
 import { useApp } from '../store'
 import { L, T } from '../locales'
 import PB from '../components/PermissionButton.vue'
 const s = useApp(),
   user = ref({ ...s.user! })
+const changed = computed(() => user.value.avatar !== s.user?.avatar || user.value.name !== s.user?.name)
+useUnsaved(() => changed.value)
 </script>
 <template>
   <div class="title">
@@ -33,9 +36,13 @@ const s = useApp(),
           </div>
         </div>
         <div>
-          <el-button type="primary" :loading="s.busy" native-type="submit">{{
-            L('保存资料', 'Save profile')
-          }}</el-button>
+          <el-button
+            type="primary"
+            :loading="s.busy"
+            native-type="submit"
+            :disabled="!changed || !user.name"
+            >{{ L('保存资料', 'Save profile') }}</el-button
+          >
         </div>
       </form>
     </section>

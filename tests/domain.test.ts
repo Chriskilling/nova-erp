@@ -125,3 +125,30 @@ it('protects admin, assigned roles and disabled users', () => {
   run('users.edit', { ...user, active: false })
   expect(allowed(d, user.id, 'orders.export')).toBe(false)
 })
+it('checks quantity after merging at the same boundary as shipment', () => {
+  const { run, draft, a } = setup()
+  run('inventory.in', { productId: a.id, qty: 9999999, reason: 'test' })
+  const order = (n: number) =>
+    run('orders.create', {
+      ...draft,
+      lines: [
+        { productId: a.id, qty: 5000000 },
+        { productId: a.id, qty: n },
+      ],
+    })
+  expect(() => order(5000000)).toThrow('invalid')
+  expect(() => order(4999999)).not.toThrow()
+})
+it('requires canonical SKU uniqueness, valid status chronology and matching shipment evidence', () => {
+  const db = seed()
+  const first = db.orders[0]
+  first.status = 'done'
+  first.events[0].status = 'done'
+  expect(valid(db)).toBe(false)
+  const duplicate = seed()
+  duplicate.products[1].sku = ' nv- 1001 '
+  expect(valid(duplicate)).toBe(false)
+  const broken = seed()
+  broken.logs[0].source = broken.orders[0].id
+  expect(valid(broken)).toBe(false)
+})

@@ -4,9 +4,9 @@ export function check(ok: unknown, code = 'invalid'): asserts ok {
   if (!ok) throw Error(code)
 }
 // Unique local demo record identifiers also work on non-HTTPS LAN previews.
-import { localId as id } from './model'
+import { localId as id, maxQty, skuKey, deletionReasons } from './model'
 function qty(n: number) {
-  check(Number.isSafeInteger(n) && n > 0 && n <= 9999999)
+  check(Number.isSafeInteger(n) && n > 0 && n <= maxQty)
   return n
 }
 function item(db: DB, key: string) {
@@ -48,6 +48,7 @@ export function prepare(db: DB, d: Draft) {
   check(d.lines.length > 0)
   for (const l of d.lines) sums.set(l.productId, (sums.get(l.productId) || 0) + qty(l.qty))
   return [...sums].map(([productId, n]) => {
+    qty(n)
     const p = item(db, productId)
     check(p.active && p.stock >= n, 'stockError')
     return { productId, name: p.name, sku: p.sku, priceFen: p.priceFen, category: p.category, qty: n }
@@ -76,19 +77,12 @@ export function mutate(db: DB, action: string, payload: unknown, actor: string) 
   if (action === 'products.delete') {
     const ids = payload as string[]
     check(ids.length)
-    const blocked = ids
-      .map((k) => item(db, k))
-      .filter(
-        (p) =>
-          p.stock ||
-          db.logs.some((m) => m.productId === p.id) ||
-          db.orders.some((o) => o.lines.some((l) => l.productId === p.id)),
-      )
+    const blocked = ids.map((k) => item(db, k)).filter((p) => deletionReasons(db, p).length)
     check(!blocked.length, 'blocked')
     db.products = db.products.filter((p) => !ids.includes(p.id))
   } else if (scope === 'products') {
     const p = payload as Product
-    p.sku = p.sku.trim().toUpperCase()
+    p.sku = skuKey(p.sku)
     p.name = p.name.trim()
     check(
       p.name &&
@@ -100,7 +94,7 @@ export function mutate(db: DB, action: string, payload: unknown, actor: string) 
         Number.isSafeInteger(p.stock) &&
         p.stock >= 0,
     )
-    check(!db.products.some((x) => x.id !== p.id && x.sku === p.sku), 'duplicate')
+    check(!db.products.some((x) => x.id !== p.id && skuKey(x.sku) === p.sku), 'duplicate')
     if (op === 'create') {
       const initial = p.stock
       p.id = id()

@@ -1,7 +1,7 @@
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
-mkdirSync('.temp', { recursive: true })
+mkdirSync(process.env.SCREENSHOT_DIR || '.temp', { recursive: true })
 const browser = await chromium.launch({ channel: process.env.CHANNEL || 'chrome' })
 const p = await browser.newPage({ viewport: { width: 1440, height: 940 } })
 p.setDefaultTimeout(6000)
@@ -103,7 +103,10 @@ try {
   await fill('reason', '损耗')
   await click('确认保存')
   await tx('库存不足或商品已下架').waitFor()
+  const discard = p.waitForEvent('dialog')
+  p.once('dialog', (dialog) => dialog.accept())
   await click('返回')
+  assert.match((await discard).message(), /未保存/)
   await wait(400)
   await row('NV-1002').getByText('出库').click()
   await fill('qty', 1)
@@ -156,7 +159,9 @@ try {
       )
       assert((await at('main .panel').count()) > 0, path)
       if (width !== 1440 && ['dashboard', 'system/roles', 'orders'].includes(path))
-        await p.screenshot({ path: '.temp/' + width + path.replace('/', '') + '.png' })
+        await p.screenshot({
+          path: (process.env.SCREENSHOT_DIR || '.temp') + '/' + width + path.replace('/', '') + '.png',
+        })
       if (path === 'orders') {
         await click('New order')
         await at('.fields').waitFor()

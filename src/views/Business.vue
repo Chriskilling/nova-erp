@@ -8,6 +8,7 @@ import { L, T, cats } from '../locales'
 import {
   money,
   date,
+  deletionReasons,
   type Page,
   type Product,
   type Order,
@@ -45,8 +46,9 @@ function apply(reset = false) {
   page.value = 1
   filter.value = { ...criteria.value }
 }
+const byId = computed(() => new Map(s.db.products.map((p) => [p.id, p])))
 function product(id: string) {
-  return s.db.products.find((p) => p.id === id)!
+  return byId.value.get(id)!
 }
 const statusOptions = computed(() =>
   goods
@@ -118,19 +120,26 @@ const createText = computed(() =>
 async function remove(ids: string[]) {
   const blocked = goods
     ? s.db.products
-        .filter(
-          (p) =>
-            ids.includes(p.id) &&
-            (p.stock ||
-              s.db.logs.some((m) => m.productId === p.id) ||
-              s.db.orders.some((o) => o.lines.some((l) => l.productId === p.id))),
-        )
-        .map((p) => p.sku)
+        .filter((p) => ids.includes(p.id))
+        .flatMap((p) => {
+          const reasons = deletionReasons(s.db, p)
+          return reasons.length
+            ? [
+                p.sku +
+                  ' · ' +
+                  reasons
+                    .map((k) => (k === 'inventory' ? L('库存余额 ', 'Stock ') + p.stock : T(k)))
+                    .join(' / '),
+              ]
+            : []
+        })
     : []
   if (blocked.length) {
-    ElMessage.error(
-      T('blocked') + ' · ' + blocked.join(', ') + L('，可改为下架', ' · Deactivate instead'),
-    )
+    await ElMessageBox.alert(
+      blocked.join('\n'),
+      L('整批未删除，可改为下架', 'Nothing deleted. Deactivate instead.'),
+      { type: 'warning', customClass: 'blocked-list' },
+    ).catch(() => {})
     return
   }
   if (
@@ -157,13 +166,17 @@ async function change(o: Order, op: string) {
 }
 const exporting = ref(false)
 async function excel() {
+  if (exporting.value || !rows.value.length) return
+  const records = rows.value as Product[] | Order[]
   exporting.value = true
   try {
     const { download } = await import('../export')
-    await download(rows.value as Product[] | Order[], scope)
-    ElMessage.success(T('saved'))
+    await download(records, scope)
+    ElMessage.success(
+      L('已导出 ' + records.length + ' 条记录', 'Exported ' + records.length + ' records'),
+    )
   } catch {
-    ElMessage.error(T('saveError'))
+    ElMessage.error(L('导出失败，请重试', 'Export failed. Please retry.'))
   } finally {
     exporting.value = false
   }
@@ -207,8 +220,10 @@ const statusTitle = computed(() => L('全部状态', 'All statuses'))
   </div>
   <section class="panel business" :class="scope">
     <div class="tabs" v-if="(inv || logs) && s.can('logs') && s.can('inventory')">
-      <router-link to="/inventory">{{ L('库存查询', 'Stock') }}</router-link
-      ><router-link to="/inventory/logs">{{ T('logs') }}</router-link>
+      <router-link to="/inventory">{{ L('库存查询', 'Stock') }}</router-link><router-link
+        to="/inventory/logs"
+        >{{ T('logs') }}</router-link
+      >
     </div>
     <SearchForm v-model="criteria.q" :placeholder="hint" @query="apply()" @reset="apply(true)">
       <select v-if="goods || inv" v-model="criteria.category" aria-label="category">
@@ -229,11 +244,24 @@ const statusTitle = computed(() => L('全部状态', 'All statuses'))
       </div>
     </SearchForm>
     <DataTable :total="rows.length" v-model:page="page" v-model:size="size" @reset="apply(true)">
+      <template #empty
+        ><PB
+          v-if="
+            (orders || goods || customers) &&
+            !s.db[orders ? 'orders' : goods ? 'products' : 'customers'].length
+          "
+          :code="scope + '.create'"
+          type="primary"
+          @click="form?.open('create')"
+          >{{ createText }}</PB
+        ></template
+      >
       <template #head>
         <th v-if="goods && s.can('products.delete')">
           <input
             type="checkbox"
             aria-label="all"
+            :indeterminate="!!selected.length && selected.length !== list.length"
             :checked="!!list.length && selected.length === list.length"
             @change="selected = selected.length === list.length ? [] : list.map((p) => p.id)"
           />
@@ -274,7 +302,7 @@ const statusTitle = computed(() => L('全部状态', 'All statuses'))
         <th v-else>{{ L('操作', 'Actions') }}</th></template
       >
       <template v-if="goods || inv">
-        <tr v-for="p in list as Product[]" :key="p.id">
+        <tr v-for="p in list as Product[]" :key="p.id" :class="{ picked: selected.includes(p.id) }">
           <td v-if="goods && s.can('products.delete')">
             <input type="checkbox" v-model="selected" :value="p.id" :aria-label="p.sku" />
           </td>
@@ -282,15 +310,14 @@ const statusTitle = computed(() => L('全部状态', 'All statuses'))
             <div class="cell">
               <Thumb :image="p.image" />
               <div>
-                <strong>{{ p.name }}</strong
-                ><small>{{ p.sku }}</small>
+                <strong>{{ p.name }}</strong><small>{{ p.sku }}</small>
               </div>
             </div>
           </td>
           <td>{{ T(cats[p.category]) }}</td>
           <td v-if="goods" class="num">{{ money(p.priceFen) }}</td>
           <td>
-            <b>{{ p.stock }}</b>
+            <b :class="{ 'stock-alert': p.stock <= p.threshold }">{{ p.stock }}</b>
           </td>
           <td>{{ p.threshold }}</td>
           <td>
@@ -321,10 +348,14 @@ const statusTitle = computed(() => L('全部状态', 'All statuses'))
             >
           </td>
           <td v-if="goods">
+            <span v-if="!s.can('products.edit') && !s.can('products.delete') && !s.can('inventory')">{{
+              L('只读', 'Read only')
+            }}</span>
             <PB code="products.edit" link type="primary" @click="form?.open('edit', p.id)">{{
               T('edit')
+            }}</PB><PB code="products.delete" link type="danger" @click="remove([p.id])">{{
+              T('delete')
             }}</PB
-            ><PB code="products.delete" link type="danger" @click="remove([p.id])">{{ T('delete') }}</PB
             ><router-link
               v-if="!s.can('products.edit') && s.can('inventory')"
               :to="{ path: '/inventory', query: { q: p.sku } }"
@@ -339,10 +370,10 @@ const statusTitle = computed(() => L('全部状态', 'All statuses'))
               link
               type="primary"
               @click="form?.open(a, p.id)"
-              >{{ T(a) }}</PB
-            ><router-link v-if="s.can('logs')" :to="{ path: '/inventory/logs', query: { q: p.sku } }">{{
-              T('logs')
-            }}</router-link
+              >{{ T(a) }}</PB><router-link
+              v-if="s.can('logs')"
+              :to="{ path: '/inventory/logs', query: { q: p.sku } }"
+              >{{ T('logs') }}</router-link
             ><span v-if="!s.can('logs') && !s.can('inventory.in') && !s.can('inventory.out')">{{
               L('只读', 'Read only')
             }}</span>
@@ -352,8 +383,9 @@ const statusTitle = computed(() => L('全部状态', 'All statuses'))
       <template v-if="orders"
         ><tr v-for="o in list as Order[]" :key="o.id">
           <td>
-            <router-link :to="'/orders/' + o.id">{{ o.id }}</router-link
-            ><small class="inline-date">{{ date(o.events[0].time) }}</small>
+            <router-link :to="'/orders/' + o.id">{{ o.id }}</router-link><small class="inline-date">{{
+              date(o.events[0].time)
+            }}</small>
           </td>
           <td>{{ o.customerName }}</td>
           <td>{{ o.lines.reduce((n, l) => n + l.qty, 0) }}</td>
@@ -363,8 +395,7 @@ const statusTitle = computed(() => L('全部状态', 'All statuses'))
           </td>
           <td>{{ date(o.events[0].time) }}</td>
           <td>
-            <router-link :to="'/orders/' + o.id">{{ L('详情', 'Details') }}</router-link
-            ><PB
+            <router-link :to="'/orders/' + o.id">{{ L('详情', 'Details') }}</router-link><PB
               v-for="a in o.status === 'pending'
                 ? ['ship', 'cancel']
                 : o.status === 'shipped'
@@ -389,10 +420,12 @@ const statusTitle = computed(() => L('全部状态', 'All statuses'))
           <td>{{ c.email || '—' }}</td>
           <td>{{ date(c.createdAt) }}</td>
           <td>
-            <router-link :to="'/customers/' + c.id">{{ L('详情', 'Details') }}</router-link
-            ><PB code="customers.edit" link type="primary" @click="form?.open('edit', c.id)">{{
-              T('edit')
-            }}</PB
+            <router-link :to="'/customers/' + c.id">{{ L('详情', 'Details') }}</router-link><PB
+              code="customers.edit"
+              link
+              type="primary"
+              @click="form?.open('edit', c.id)"
+              >{{ T('edit') }}</PB
             ><PB code="customers.delete" link type="danger" @click="remove([c.id])">{{
               T('delete')
             }}</PB>

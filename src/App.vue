@@ -24,6 +24,7 @@ import { paths, type Page } from './domain/model'
 import { useApp } from './store'
 import { L, T } from './locales'
 import { available } from './router'
+import { confirmDiscard } from './unsaved'
 import Login from './views/Login.vue'
 import Appearance from './components/Appearance.vue'
 const icons = {
@@ -116,8 +117,11 @@ watch(
   <el-config-provider :locale="s.lang === 'zh' ? zh : en">
     <div class="panel" v-if="s.failed">
       <h2>{{ L('无法读取本地数据，请检查存储。', 'Cannot read local data. Check storage.') }}</h2>
-      <el-button @click="s.load">{{ L('重试', 'Retry') }}</el-button
-      ><el-button type="danger" @click="s.reset">{{ T('reset') }}</el-button>
+      <el-button @click="s.load">{{ L('重试', 'Retry') }}</el-button><el-button
+        type="danger"
+        @click="s.reset"
+        >{{ T('reset') }}</el-button
+      >
     </div>
     <Login v-else-if="!s.user" />
     <div v-else class="shell" :class="{ collapsed, drawer }">
@@ -170,8 +174,7 @@ watch(
           >
           <el-dropdown trigger="click"
             ><button class="profile">
-              <b :class="'avatar a' + s.user.avatar">{{ s.user.name.slice(0, 1) }}</b
-              ><span
+              <b :class="'avatar a' + s.user.avatar">{{ s.user.name.slice(0, 1) }}</b><span
                 >{{ s.user.name
                 }}<small>{{
                   T(s.role?.id || '') === s.role?.id ? s.role?.name : T(s.role?.id || '')
@@ -187,7 +190,7 @@ watch(
                   v-for="u in s.db.users.filter((u) => u.active)"
                   :key="u.id"
                   :disabled="u.id === s.actor"
-                  @click="s.login(u.id)"
+                  @click="confirmDiscard() && s.login(u.id)"
                   >{{ u.name }} ·
                   {{
                     ['admin', 'sales', 'warehouse'].includes(u.roleId)
@@ -197,14 +200,16 @@ watch(
                 >
                 <el-dropdown-item divided v-if="s.can('settings')" @click="go('/settings')">{{
                   T('settings')
-                }}</el-dropdown-item><el-dropdown-item :icon="SwitchButton" @click="s.login('')">{{
-                  L('退出登录', 'Sign out')
-                }}</el-dropdown-item></el-dropdown-menu
+                }}</el-dropdown-item><el-dropdown-item
+                  :icon="SwitchButton"
+                  @click="confirmDiscard() && s.login('')"
+                  >{{ L('退出登录', 'Sign out') }}</el-dropdown-item
+                ></el-dropdown-menu
               ></template
             ></el-dropdown
           >
         </header>
-        <main><router-view :key="s.actor + route.fullPath" /></main>
+        <main :class="'view-' + current"><router-view :key="s.actor + route.fullPath" /></main>
       </div>
       <el-dialog v-model="search" :title="L('全局搜索', 'Search')" width="520" @closed="q = ''"
         ><el-input

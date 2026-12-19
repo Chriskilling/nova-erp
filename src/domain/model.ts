@@ -142,3 +142,12 @@ export function stats(db: DB, days: number, now = Date.now()) {
     stock: db.products.reduce((n, p) => n + p.stock, 0),
   }
 }
+export const maxQty = 9_999_999
+export const skuKey = (value: string) => value.replace(/\s/g, '').toUpperCase()
+export function deletionReasons(db: DB, p: Product) {
+  const reasons: string[] = []
+  if (p.stock) reasons.push('inventory')
+  if (db.logs.some((m) => m.productId === p.id)) reasons.push('logs')
+  if (db.orders.some((o) => o.lines.some((l) => l.productId === p.id))) reasons.push('orders')
+  return reasons
+}

@@ -106,21 +106,41 @@ export function seed(now = Date.now()): DB {
       events: [{ status: 'pending', time: t, actor: 'sales' }],
     })
     const events = db.orders[i].events
+    const order = db.orders[i]
+    // Include repeat customers buying complementary items. Build opening balances backwards.
+    if (status === 'done' && i % 4 === 0) {
+      const extra = db.products[(i * 11 + 3) % db.products.length]
+      if (extra.id !== p.id) {
+        const count = 1 + (i % 3)
+        order.lines.push({
+          productId: extra.id,
+          name: extra.name,
+          sku: extra.sku,
+          priceFen: extra.priceFen,
+          qty: count,
+          category: extra.category,
+        })
+        order.totalFen += extra.priceFen * count
+      }
+    }
     if (ship) {
       events.push({ status: 'shipped', time: t + 300000, actor: 'warehouse' })
-      db.logs.push({
-        id: 'M' + i,
-        productId: p.id,
-        type: 'ship',
-        delta: -qty,
-        before: p.stock + qty,
-        after: p.stock,
-        time: t + 300000,
-        actor: 'warehouse',
-        source: id,
-        reason: '',
-      })
-      p.stock += qty
+      for (const [j, line] of order.lines.entries()) {
+        const product = db.products.find((x) => x.id === line.productId)!
+        db.logs.push({
+          id: 'M' + i + '-' + j,
+          productId: product.id,
+          type: 'ship',
+          delta: -line.qty,
+          before: product.stock + line.qty,
+          after: product.stock,
+          time: t + 300000,
+          actor: 'warehouse',
+          source: id,
+          reason: '',
+        })
+        product.stock += line.qty
+      }
     }
     if (status === 'done' || status === 'cancelled')
       events.push({ status, time: t + 600000, actor: 'sales' })

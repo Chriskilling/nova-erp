@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue'
-import { onBeforeRouteLeave } from 'vue-router'
+import { ref, computed } from 'vue'
+import { useUnsaved, confirmDiscard } from '../unsaved'
 import { ElMessageBox } from 'element-plus'
 import { useApp } from '../store'
 import { L, T } from '../locales'
@@ -11,7 +11,11 @@ const display = (r: Role) => (['admin', 'sales', 'warehouse'].includes(r.id) ? T
 function copy(r: Role) {
   return { ...r, permissions: [...r.permissions] }
 }
-const active = ref(copy(s.db.roles.find((r) => r.id === 'sales') ?? s.db.roles[0]))
+const active = ref(copy(s.role ?? s.db.roles[0]))
+const query = ref('')
+const matching = computed(() =>
+  s.db.roles.filter((r) => display(r).toLowerCase().includes(query.value.toLowerCase())),
+)
 const locked = computed(
   () => active.value.id === 'admin' || !s.can(active.value.id ? 'roles.edit' : 'roles.create'),
 )
@@ -19,17 +23,9 @@ const dirty = computed(
   () =>
     JSON.stringify(active.value) !== JSON.stringify(s.db.roles.find((r) => r.id === active.value.id)),
 )
-function ask() {
-  return !dirty.value || window.confirm(L('放弃未保存的修改？', 'Discard unsaved changes?'))
-}
-onBeforeRouteLeave(ask)
-function before(e: BeforeUnloadEvent) {
-  if (dirty.value) e.preventDefault()
-}
-onMounted(() => window.addEventListener('beforeunload', before))
-onUnmounted(() => window.removeEventListener('beforeunload', before))
+useUnsaved(() => dirty.value)
 function choose(r?: Role) {
-  if (ask()) active.value = r ? copy(r) : { name: '', id: '', permissions: ['settings'] }
+  if (confirmDiscard()) active.value = r ? copy(r) : { name: '', id: '', permissions: ['settings'] }
 }
 function has(k: string) {
   return active.value.id === 'admin' || active.value.permissions.includes(k)
@@ -47,6 +43,7 @@ function toggle(p: Page, a?: string) {
   active.value.permissions = [...perms]
 }
 async function save() {
+  query.value = ''
   if (await s.run(active.value.id ? 'roles.edit' : 'roles.create', active.value)) {
     active.value = copy(s.db.roles.find((r) => r.id === active.value.id) ?? s.db.roles.at(-1)!)
   }
@@ -72,14 +69,22 @@ async function remove() {
       <h2>
         {{ L('角色列表', 'Roles') }} <small>{{ s.db.roles.length }}</small>
       </h2>
+      <el-input
+        v-if="s.db.roles.length > 5"
+        clearable
+        v-model="query"
+        :placeholder="L('查找角色', 'Find role')"
+      />
+      <el-empty v-if="!matching.length" :image-size="64" />
       <button
-        v-for="r in s.db.roles"
+        v-for="r in matching"
+        :aria-pressed="r.id === active.id"
         :key="r.id"
         class="hit pref"
         :class="{ active: r.id === active.id }"
         @click="choose(r)"
       >
-        {{ display(r) }}
+        <span>{{ display(r) }} <b v-if="r.id === active.id">✓</b></span>
         <small
           >{{ s.db.users.filter((u) => u.roleId === r.id).length }}
           {{
@@ -90,11 +95,17 @@ async function remove() {
     </section>
     <section class="panel">
       <h2>
+        {{ display(active) || L('新角色', 'New role') }} ·
         {{ L('菜单与操作权限', 'Menu & action permissions')
         }}<small>{{
           L('仅前端演示，不提供安全控制', 'Front-end demo only. No security enforcement.')
         }}</small>
       </h2>
+      <div class="role-summary">
+        {{ menus.filter((p) => has(p)).length }} {{ L('个菜单', 'menus') }} ·
+        {{ menus.flatMap((p) => actions[p].filter((a) => has(p + '.' + a))).length }}
+        {{ L('项操作', 'actions') }} <span v-if="locked"> · {{ L('只读', 'Read only') }}</span>
+      </div>
       <div class="fields" v-if="!['admin', 'sales', 'warehouse'].includes(active.id)">
         <label
           >{{ L('角色名称', 'Role name')
@@ -130,10 +141,14 @@ async function remove() {
             type="danger"
             plain
             @click="remove"
-            >{{ T('delete') }}</PB
-          ><el-button v-if="!locked" type="primary" :disabled="!dirty" :loading="s.busy" @click="save">{{
-            L('保存权限', 'Save permissions')
-          }}</el-button>
+            >{{ T('delete') }}</PB><el-button
+            v-if="!locked"
+            type="primary"
+            :disabled="!dirty"
+            :loading="s.busy"
+            @click="save"
+            >{{ L('保存权限', 'Save permissions') }}</el-button
+          >
         </div>
       </div>
     </section>

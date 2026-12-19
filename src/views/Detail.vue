@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { ref, watch, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
 import { useApp } from '../store'
@@ -16,6 +16,12 @@ const c = computed(() =>
   route.meta.page === 'customers' ? s.db.customers.find((x) => x.id === route.params.id) : undefined,
 )
 const list = computed(() => s.db.orders.filter((x) => x.customerId === c.value?.id))
+const page = ref(1),
+  q = ref('')
+watch(q, () => (page.value = 1))
+const filtered = computed(() =>
+  list.value.filter((o) => o.id.toLowerCase().includes(q.value.trim().toLowerCase())),
+)
 function change(a: string) {
   const key = o.value?.id
   ElMessageBox.confirm(key + ' ?', T(a)).then(
@@ -91,10 +97,24 @@ function change(a: string) {
           {{ money(list.filter((x) => x.status === 'done').reduce((n, x) => n + x.totalFen, 0)) }}</b
         >
       </h2>
+      <el-input
+        style="max-width: 300px"
+        v-if="list.length > 10"
+        v-model="q"
+        clearable
+        :placeholder="L('按订单号查找', 'Find order')" />
       <div class="scroll">
         <table>
+          <thead>
+            <tr>
+              <th>{{ L('订单编号', 'Order') }}</th>
+              <th>{{ L('创建时间', 'Created') }}</th>
+              <th>{{ L('状态', 'Status') }}</th>
+              <th>{{ L('金额', 'Total') }}</th>
+            </tr>
+          </thead>
           <tbody>
-            <tr v-for="x in list" :key="x.id">
+            <tr v-for="x in filtered.slice((page - 1) * 10, page * 10)" :key="x.id">
               <td>
                 <router-link :to="'/orders/' + x.id">{{ x.id }}</router-link>
               </td>
@@ -105,7 +125,12 @@ function change(a: string) {
           </tbody>
         </table>
       </div>
-      <el-empty v-if="!list.length"
+      <el-pagination
+        v-if="filtered.length > 10"
+        v-model:current-page="page"
+        layout="prev, pager, next"
+        :total="filtered.length" />
+      <el-empty v-if="!filtered.length"
     /></template>
   </section>
 </template>

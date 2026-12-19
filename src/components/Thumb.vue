@@ -11,7 +11,14 @@ defineProps<{ image: number }>()
     }"
     fill="currentColor"
   >
-    <g v-if="image === 0">
+    <path
+      v-if="![0, 1, 2, 3, 4].includes(image)"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      d="M6 7H34V33H6ZM6 27L14 18L23 26L28 20L34 27"
+    />
+    <g v-else-if="image === 0">
       <path d="M8 25v-5a12 12 0 1 1 24 0v5" stroke="currentColor" fill="none" stroke-width="3" />
       <rect x="6" y="19" width="9" height="13" rx="4" />
       <rect x="25" y="19" width="9" height="13" rx="4" />

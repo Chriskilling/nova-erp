@@ -22,6 +22,7 @@ export async function download(rows: (Product | Order)[], page: string) {
           L('状态', 'Status'),
           L('时间', 'Created'),
           L('明细', 'Lines'),
+          L('商品件数', 'Units'),
         ],
   )
   for (const p of rows)
@@ -43,9 +44,8 @@ export async function download(rows: (Product | Order)[], page: string) {
             T(p.status),
             date(p.events[0].time),
             p.lines.map((l) => l.sku + ' × ' + l.qty).join(', '),
+            p.lines.reduce((sum, l) => sum + l.qty, 0),
           ],
     )
-  await write(sheet, { columns: sheet[0].map(() => ({ width: 24 })) }).toFile(
-    page + '.xlsx',
-  )
+  await write(sheet, { columns: sheet[0].map(() => ({ width: 24 })) }).toFile(page + '.xlsx')
 }

@@ -63,8 +63,34 @@ export const useApp = defineStore('app', () => {
     }
   })
   function login(id: string) {
-    localStorage.setItem(session, id)
-    actor.value = id
+    if (busy.value && id) return
+    try {
+      if (id) localStorage.setItem(session, id)
+      else localStorage.removeItem(session)
+      actor.value = id
+    } catch {
+      if (!id) {
+        actor.value = ''
+        try {
+          localStorage.setItem(session, '')
+          return
+        } catch {
+          ElMessage.error(
+            L(
+              '已退出，请清除浏览器中的演示会话后再刷新',
+              'Signed out. Clear the stored demo session before reloading.',
+            ),
+          )
+          return
+        }
+      }
+      ElMessage.error(
+        L(
+          '无法保存演示会话，请检查浏览器存储后重试',
+          'Cannot save session. Check browser storage and retry.',
+        ),
+      )
+    }
   }
   async function load() {
     try {
@@ -100,7 +126,7 @@ export const useApp = defineStore('app', () => {
       await ElMessageBox.confirm(
         L(
           '所有商品、订单、库存、客户、用户与角色将被覆盖，保留主题与语言。此操作不可撤销。',
-          'Replace all records, users and roles? Theme and language stay. This cannot be undone.',
+          'Replace products, orders, inventory, customers, users and roles? Theme and language stay. This cannot be undone.',
         ),
         T('reset'),
         { type: 'warning' },

@@ -1,3 +1,6 @@
+import { confirmDiscard } from './unsaved'
+import { ElMessage } from 'element-plus'
+import { T } from './locales'
 import { watch } from 'vue'
 import { createRouter, createWebHashHistory } from 'vue-router'
 import { menus, paths, type Page } from './domain/model'
@@ -55,7 +58,8 @@ export function installRoutes(s: ReturnType<typeof useApp>) {
     },
     { immediate: true, flush: 'sync' },
   )
-  router.beforeEach((to) => {
+  router.beforeEach((to, from) => {
+    if (s.user && to.fullPath !== from.fullPath && !confirmDiscard()) return false
     if (!s.user) return to.path === '/login' || '/login'
     if (to.path === '/' || to.path === '/login') return home()
     if (
@@ -64,8 +68,10 @@ export function installRoutes(s: ReturnType<typeof useApp>) {
           !s.can(p) &&
           (to.path === paths[p] || (to.path.startsWith(paths[p] + '/') && p !== 'inventory')),
       )
-    )
+    ) {
+      ElMessage.warning(T('forbidden'))
       return home()
+    }
     return true
   })
 }

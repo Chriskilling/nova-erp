@@ -10,7 +10,12 @@ const s = useApp(),
   error = ref(false)
 function enter(quick = false) {
   if (quick || (account.value.trim() === 'admin' && pass.value === 'nova2026')) s.login('admin')
-  else error.value = true
+  else {
+    error.value = true
+    document
+      .querySelectorAll<HTMLInputElement>('.signin input')
+      [account.value.trim() === 'admin' ? 1 : 0]?.focus()
+  }
 }
 </script>
 <template>
@@ -86,12 +91,20 @@ function enter(quick = false) {
         <p>{{ L('登录你的 Nova ERP 工作台', 'Sign in to your Nova ERP workspace') }}</p>
         <label
           >{{ L('演示账号', 'Demo account')
-          }}<el-input v-model="account" :prefix-icon="User" placeholder="admin" autocomplete="off"
+          }}<el-input
+            v-model="account"
+            :aria-invalid="error && account.trim() !== 'admin'"
+            @input="error = false"
+            :prefix-icon="User"
+            placeholder="admin"
+            autocomplete="off"
         /></label>
         <label
           >{{ L('演示密码', 'Demo password')
           }}<el-input
             v-model="pass"
+            :aria-invalid="error && pass !== 'nova2026'"
+            @input="error = false"
             type="password"
             show-password
             :prefix-icon="Lock"

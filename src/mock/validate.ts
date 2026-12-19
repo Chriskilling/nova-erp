@@ -1,4 +1,4 @@
-import type { DB } from '../domain/model'
+import { type DB, maxQty, skuKey } from '../domain/model'
 function strings(...args: unknown[]) {
   return args.every((x) => typeof x === 'string')
 }
@@ -17,7 +17,19 @@ export function valid(db: DB) {
     customers = index(db.customers),
     roles = index(db.roles),
     users = index(db.users)
-  index(db.orders)
+  const orders = index(db.orders)
+  const skuSet = new Set<string>()
+  for (const p of db.products) {
+    if (typeof p.sku !== 'string' || !skuKey(p.sku) || skuSet.has(skuKey(p.sku))) return false
+    skuSet.add(skuKey(p.sku))
+  }
+  const shipments = new Map<string, Map<string, number>>()
+  const paths = {
+    pending: 'pending',
+    shipped: 'pending,shipped',
+    done: 'pending,shipped,done',
+    cancelled: 'pending,cancelled',
+  } as const
   index(db.logs)
   const balances = new Map<string, number>()
   for (const m of [...db.logs].reverse()) {
@@ -31,6 +43,19 @@ export function valid(db: DB) {
       m.after < 0
     )
       return false
+    if (
+      !['in', 'out', 'initial', 'ship'].includes(m.type) ||
+      !m.delta ||
+      (m.type === 'out' || m.type === 'ship') !== m.delta < 0
+    )
+      return false
+    if (m.type === 'ship') {
+      if (!orders.has(m.source)) return false
+      const rows = shipments.get(m.source) ?? new Map<string, number>()
+      if (rows.has(m.productId)) return false
+      rows.set(m.productId, -m.delta)
+      shipments.set(m.source, rows)
+    }
     balances.set(m.productId, m.after)
   }
   return (
@@ -55,16 +80,25 @@ export function valid(db: DB) {
         customers.has(o.customerId) &&
         strings(o.customerName) &&
         Array.isArray(o.events) &&
-        o.events.length &&
+        Object.hasOwn(paths, o.status) &&
+        o.events.map((e) => e.status).join(',') === paths[o.status] &&
         o.events.every((e) => validTime(e.time) && users.has(e.actor)) &&
         o.events.at(-1)?.status === o.status &&
         Array.isArray(o.lines) &&
         o.lines.length &&
+        new Set(o.lines.map((l) => l.productId)).size === o.lines.length &&
+        (o.status === 'shipped' || o.status === 'done'
+          ? shipments.get(o.id)?.size === o.lines.length &&
+            o.lines.every((l) => shipments.get(o.id)?.get(l.productId) === l.qty)
+          : !shipments.has(o.id)) &&
+        Number.isSafeInteger(o.totalFen) &&
         o.lines.every(
           (l) =>
             products.has(l.productId) &&
             Number.isSafeInteger(l.qty) &&
             l.qty > 0 &&
+            l.qty <= maxQty &&
+            l.priceFen > 0 &&
             Number.isSafeInteger(l.priceFen) &&
             [0, 1, 2, 3, 4].includes(l.category),
         ) &&

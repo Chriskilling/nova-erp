@@ -3,7 +3,7 @@ import { ref, computed } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useApp } from '../store'
 import { L, T, cats } from '../locales'
-import { money, type Product, type Customer } from '../domain/model'
+import { skuKey, maxQty, money, type Product, type Customer } from '../domain/model'
 import Thumb from '../components/Thumb.vue'
 import BusinessDialog from '../components/BusinessDialog.vue'
 const s = useApp()
@@ -17,6 +17,16 @@ const visible = ref(false),
 const movement = ref({ productId: '', qty: 1, source: '', reason: '' })
 const order = ref({ customerId: '', lines: [{ productId: '', qty: 1 }] }),
   filter = ref('')
+const suggested = computed(() => {
+  const largest = s.db.products.reduce(
+    (v, p) =>
+      /^NV-\d+$/.test(p.sku) && Number.isSafeInteger(Number(p.sku.slice(3)))
+        ? Math.max(v, Number(p.sku.slice(3)))
+        : v,
+    1000,
+  )
+  return 'NV-' + (largest + 1)
+})
 const products = computed(() => s.db.products.filter((x) => x.active))
 function product(id: string) {
   return products.value.find((p) => p.id === id)
@@ -25,7 +35,7 @@ function shortage(id: string) {
   return (
     !!id &&
     order.value.lines.filter((l) => l.productId === id).reduce((a, l) => a + Number(l.qty), 0) >
-      (product(id)?.stock ?? 0)
+      Math.min(maxQty, product(id)?.stock ?? 0)
   )
 }
 const total = computed(() =>
@@ -62,11 +72,29 @@ function open(action: string, key = '') {
   visible.value = true
 }
 defineExpose({ open })
+function fieldError(name: string, message: string) {
+  const input = document.querySelector<HTMLElement>('.fields [name="' + name + '"]')
+  input?.focus()
+  ElMessage.error(message)
+}
 async function save() {
+  if (props.scope === 'customers' && c.value) {
+    if (!c.value.name) return fieldError('name', L('请输入客户名称', 'Enter customer name'))
+    if (!c.value.phone && !c.value.email)
+      return fieldError('phone', L('请填写电话或邮箱', 'Enter phone or email'))
+  }
+  if (props.scope === 'inventory' && !movement.value.reason.trim())
+    return fieldError('reason', L('请输入变动原因', 'Enter a reason'))
   if (props.scope === 'products' && p.value) {
-    if (!/^\d+(\.\d{1,2})?$/.test(price.value)) {
-      ElMessage.error(T('invalid'))
-      return
+    if (!p.value.name) return fieldError('name', L('请输入商品名称', 'Enter a product name'))
+    if (!skuKey(p.value.sku)) return fieldError('sku', L('请输入商品编码', 'Enter SKU'))
+    if (s.db.products.some((x) => x.id !== p.value!.id && skuKey(x.sku) === skuKey(p.value!.sku)))
+      return fieldError('sku', T('duplicate'))
+    if (!/^\d+(\.\d{1,2})?$/.test(price.value) || Number(price.value) <= 0) {
+      return fieldError(
+        'price',
+        L('单价必须大于零，最多两位小数', 'Enter a positive price with up to two decimals'),
+      )
     }
     p.value.priceFen = Math.round(Number(price.value) * 100)
   }
@@ -95,13 +123,22 @@ async function save() {
 <template>
   <BusinessDialog
     v-model="visible"
+    :draft="[p, c, price, movement, order]"
     :drawer="scope === 'orders'"
-    :title="scope === 'inventory' ? T(op) : T(op) + ' · ' + T(scope)"
+    :title="
+      scope === 'inventory'
+        ? T(op)
+        : scope === 'orders'
+          ? L('新建销售订单', 'Create sales order')
+          : T(op) + ' · ' + (scope === 'products' ? L('商品', 'Product') : L('客户', 'Customer'))
+    "
     :disabled="
       scope === 'orders' &&
       (!order.customerId ||
         !order.lines.length ||
-        order.lines.some((l) => !l.productId || shortage(l.productId)))
+        order.lines.some(
+          (l) => !l.productId || !Number.isInteger(l.qty) || l.qty < 1 || shortage(l.productId),
+        ))
     "
     @save="save"
   >
@@ -116,7 +153,14 @@ async function save() {
           v-model.trim="p.name"
           name="name"
           maxlength="60" /></label
-      ><label>SKU *<input name="sku" v-model.trim="p.sku" maxlength="32" /></label>
+      ><label
+        >SKU *<input
+          name="sku"
+          :placeholder="suggested"
+          @blur="p.sku = skuKey(p.sku)"
+          v-model.trim="p.sku"
+          maxlength="32"
+      /></label>
       <label
         >{{ L('分类', 'Category')
         }}<select v-model="p.category" @change="p.image = p.category">
@@ -134,6 +178,12 @@ async function save() {
         >{{ L('预警阈值', 'Threshold')
         }}<input v-model.number="p.threshold" name="threshold" type="number" min="0"
       /></label>
+      <small class="wide">{{
+        L(
+          'SKU 自动转为大写并去除空格，库存变动请通过出入库登记。',
+          'SKU is uppercased without spaces. Adjust stock in Inventory.',
+        )
+      }}</small>
       <div class="wide">
         {{ L('商品图片', 'Image') }}
         <button
@@ -210,7 +260,11 @@ async function save() {
             </option></select
           ><small :class="{ danger: shortage(l.productId) }"
             >{{ L('库存', 'Stock') }} {{ product(l.productId)?.stock ?? '—' }}
-            {{ shortage(l.productId) ? T('stockError') : '' }}</small
+            {{
+              shortage(l.productId)
+                ? L('库存不足或合计超过 9,999,999 件', 'Insufficient stock or total over 9,999,999')
+                : ''
+            }}</small
           ></label
         >
         <label
