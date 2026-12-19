@@ -1,0 +1,8 @@
+import {createI18n} from 'vue-i18n'
+const dict={
+dashboard:['数据概览','Overview'],products:['商品管理','Products'],inventory:['库存管理','Inventory'],logs:['变动记录','Movements'],orders:['订单管理','Orders'],customers:['客户管理','Customers'],users:['用户管理','Users'],roles:['角色权限','Roles'],settings:['系统设置','Settings'],admin:['管理员','Admin'],sales:['销售员','Sales'],warehouse:['仓管员','Warehouse'],pending:['待发货','Pending'],shipped:['已发货','Shipped'],done:['已完成','Completed'],cancelled:['已取消','Cancelled'],initial:['期初','Opening'],ship:['发货','Ship'],complete:['完成','Complete'],cancel:['取消订单','Cancel order'],in:['入库','Receive'],out:['出库','Issue'],create:['新增','Create'],edit:['编辑','Edit'],delete:['删除','Delete'],export:['导出','Export'],reset:['恢复演示数据','Reset demo'],invalid:['请检查必填项与输入格式','Check required fields and formats'],blocked:['存在关联记录或受保护，无法操作','Linked or protected record'],duplicate:['编号或名称重复','Duplicate code or name'],stockError:['库存不足或商品已下架','Insufficient stock or inactive item'],conflict:['状态已变更，请刷新','State changed. Reload.'],forbidden:['演示角色无权限','Role lacks permission'],saveError:['保存失败，请检查浏览器存储空间后重试','Save failed. Check browser storage and retry'],saved:['操作成功','Saved'],audio:['音频设备','Audio'],office:['办公外设','Office'],light:['智能照明','Lighting'],bags:['出行箱包','Bags'],power:['数码配件','Accessories']}
+const strings=(i:number)=>Object.fromEntries(Object.entries(dict).map(([k,v])=>[k,v[i]]))
+export const i18n=createI18n({legacy:false,locale:'zh',messages:{zh:strings(0),en:strings(1)}})
+export const L=(zh:string,en:string)=>i18n.global.locale.value==='zh'?zh:en
+export const T=(key:string)=>i18n.global.te(key)?i18n.global.t(key):key
+export const cats=['audio','office','light','bags','power']
