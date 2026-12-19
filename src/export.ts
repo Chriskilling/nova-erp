@@ -2,10 +2,9 @@ import type { Product, Order } from './domain/model'
 import { T, L, cats } from './locales'
 import { date } from './domain/model'
 export async function download(rows: (Product | Order)[], page: string) {
-  const { default: Excel } = await import('exceljs')
-  const book = new Excel.Workbook(),
-    sheet = book.addWorksheet(T(page))
-  sheet.addRow(
+  const { default: write } = await import('write-excel-file/browser')
+  const sheet: (string | number)[][] = []
+  sheet.push(
     page === 'products'
       ? [
           'SKU',
@@ -26,7 +25,7 @@ export async function download(rows: (Product | Order)[], page: string) {
         ],
   )
   for (const p of rows)
-    sheet.addRow(
+    sheet.push(
       'sku' in p
         ? [
             p.sku,
@@ -46,15 +45,7 @@ export async function download(rows: (Product | Order)[], page: string) {
             p.lines.map((l) => l.sku + ' × ' + l.qty).join(', '),
           ],
     )
-  sheet.columns.forEach((c) => (c.width = 24))
-  sheet.getRow(1).font = { bold: true }
-  const a = document.createElement('a')
-  a.href = URL.createObjectURL(
-    new Blob([await book.xlsx.writeBuffer()], {
-      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    }),
+  await write(sheet, { columns: sheet[0].map(() => ({ width: 24 })) }).toFile(
+    page + '.xlsx',
   )
-  a.download = page + '.xlsx'
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(a.href), 10000)
 }

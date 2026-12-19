@@ -1,8 +1,13 @@
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
-const browser = await chromium.launch({ channel: process.env.CHANNEL || 'chrome' })
-const p = await browser.newPage({ viewport: { width: 1440, height: 1000 }, acceptDownloads: true })
+const browser = await chromium.launch({
+  channel: process.env.CHANNEL || 'chrome',
+})
+const p = await browser.newPage({
+  viewport: { width: 1440, height: 1000 },
+  acceptDownloads: true,
+})
 p.setDefaultTimeout(5000)
 const errors = []
 p.on('pageerror', (e) => {
@@ -48,13 +53,18 @@ try {
   for (const width of [768, 1024, 1440]) {
     await p.setViewportSize({ width, height: 1000 })
     await wait(400)
-    assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    assert(
+      await p.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    )
   }
   await at('.profile').click()
   await click('退出登录')
   await tx('一键体验演示账号').waitFor()
   await click('一键体验演示账号')
-  const db = () => p.evaluate(() => JSON.parse(localStorage.getItem('nova.db.v1')))
+  const db = () =>
+    p.evaluate(() => JSON.parse(localStorage.getItem('nova.db.v1')))
   const nav = async (name) => {
     await at('nav').getByText(name, { exact: true }).click()
     await at('main h1').filter({ hasText: name }).waitFor()
@@ -78,7 +88,8 @@ try {
     await wait(300)
   }
   const row = (txt) => at('tbody tr').filter({ hasText: txt }).first()
-  const sale = async () => Number((await at('.metric b').first().innerText()).replace(/[^0-9.]/g, ''))
+  const sale = async () =>
+    Number((await at('.metric b').first().innerText()).replace(/[^0-9.]/g, ''))
   const before = await sale()
   await nav('商品管理')
   await shot('03-products')
@@ -102,9 +113,13 @@ try {
   const exportCheck = async (count) => {
     const dl = p.waitForEvent('download', { timeout: 15000 })
     await click('导出 Excel')
-    const book = new (await import('exceljs')).default.Workbook()
-    await book.xlsx.readFile(await (await dl).path())
-    assert.equal(book.worksheets[0].rowCount, count + 1)
+    const { readSheet } = await import('read-excel-file/node')
+    const data = await readSheet(await (await dl).path())
+    assert.equal(data.length, count + 1)
+    if (count === 1) {
+      assert.equal(data[1][0], 'CASE-A')
+      assert.equal(data[1][3], 80)
+    } else assert.equal(typeof data[1][2], 'number')
   }
   await exportCheck(1)
   await nav('库存管理')
@@ -146,10 +161,14 @@ try {
   await tx(order.id).waitFor()
   await click(order.id)
   await tx('¥800.00').waitFor()
-  console.log('PRD A case +800, reload, linked orders, exports, filters and paging passed')
+  console.log(
+    'PRD A case +800, reload, linked orders, exports, filters and paging passed',
+  )
   const switchTo = async (label) => {
     await at('.profile').click()
-    await at('.el-dropdown-menu__item:visible').filter({ hasText: label }).click()
+    await at('.el-dropdown-menu__item:visible')
+      .filter({ hasText: label })
+      .click()
     await wait(500)
   }
   const direct = async (path) => {
@@ -160,7 +179,11 @@ try {
   await shot('06-roles')
   await click('+ 新增角色')
   await field('roleName', '只读产品')
-  await at('.tree').filter({ hasText: '商品管理' }).locator('input').first().check()
+  await at('.tree')
+    .filter({ hasText: '商品管理' })
+    .locator('input')
+    .first()
+    .check()
   await click('保存权限')
   await wait(500)
   const role = (await db()).roles.at(-1)
@@ -197,13 +220,20 @@ try {
   await click('青绿')
   await p.reload()
   await at('.profile').filter({ hasText: '测试员' }).waitFor()
-  assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem('nova.prefs.v1')).brand), 1)
+  assert.equal(
+    await p.evaluate(
+      () => JSON.parse(localStorage.getItem('nova.prefs.v1')).brand,
+    ),
+    1,
+  )
   await click('恢复演示数据')
   await confirm()
   await tx('一键体验演示账号').waitFor()
   assert.equal((await db()).products.length, 60)
   assert.equal((await db()).users.length, 3)
-  console.log('Admin, sales, warehouse, custom user, denied direct links, preferences and reset passed')
+  console.log(
+    'Admin, sales, warehouse, custom user, denied direct links, preferences and reset passed',
+  )
   assert.deepEqual(errors, [])
   console.log('Dashboard, login, reload, locale, theme, widths, logout passed')
 } catch (e) {
