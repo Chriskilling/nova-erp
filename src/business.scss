@@ -1,0 +1,16 @@
+.count{display:inline-block;background:var(--tint);color:var(--accent);padding:3px 10px;border-radius:14px;vertical-align:middle}
+.filters,.cell,.tabs,.pager{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.filters{margin-bottom:20px;.el-input{width:min(100%,264px);height:36px}}
+select,.fields input:not(.el-switch__input),input[type=date]{border:1px solid var(--el-border-color);padding:0 10px;border-radius:8px;height:36px;background:var(--card);color:var(--ink);min-width:0;font:inherit;max-width:100%}
+select:focus,input:focus{outline-color:var(--accent)}
+.filters select{min-width:145px}
+.business .scroll{max-height:calc(100vh - 345px);min-height:120px}
+.data{font-size:14px;th{position:sticky;top:0;z-index:2}td{height:56px}th:last-child,td:last-child{position:sticky;right:0;background:var(--card);border-left:1px solid var(--line)}th:last-child{background:var(--bg);z-index:3}td:last-child>*+*{margin-left:14px}td:last-child{z-index:1}.num{text-align:right}input[type=checkbox]{width:16px;height:16px;accent-color:var(--accent)}}
+.cell{flex-wrap:nowrap}.business .pager{min-height:0;margin-top:16px;max-height:none;justify-content:safe flex-end;padding-bottom:6px}
+.tabs{gap:22px;border-bottom:1px solid var(--line);margin-bottom:20px;a{color:var(--sub);padding:0 4px 12px}.router-link-exact-active{color:var(--accent);border-bottom:2px solid}}
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;padding:12px 0;color:var(--ink);label{display:grid;gap:6px;min-width:0}select,input{width:100%}.wide{grid-column:1/-1;overflow-wrap:anywhere}.wide button{vertical-align:middle;margin:4px;border-radius:10px}.chosen{outline:2px solid var(--accent)}}
+.lineitem{display:grid;grid-template-columns:minmax(0,1fr) 100px auto;gap:12px;align-items:start;.el-button{margin-top:24px!important}}
+.el-overlay-dialog .el-dialog,.el-drawer{padding:22px}
+.el-drawer .el-drawer__header{margin-bottom:0}
+@media(max-width:1023px){.business .scroll:not(.pager){max-height:55vh}.filters select,.fields input,.filters .el-input{height:44px}}
+@media(max-width:680px){.fields,.lineitem{grid-template-columns:100%}.lineitem .el-button{margin:0!important}.data td:last-child,.data th:last-child{position:static}.title>div{display:flex;flex-wrap:wrap;gap:5px;.el-button{margin:0}}}

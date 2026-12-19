@@ -4,6 +4,7 @@ import {Wallet,Box,Tickets,User,ArrowRight,Warning} from '@element-plus/icons-vu
 import {stats,date,day,money} from '../domain/model'
 import {L,T,cats} from '../locales'
 import {useApp} from '../store'
+import Thumb from '../components/Thumb.vue'
 import Chart from '../components/Chart.vue'
 const s=useApp(),days=ref(30),d=computed(()=>stats(s.db,days.value))
 const colors=computed(()=>[s.color,'#16b6a1','#9271f6','#ffaf43','#6bbafa'])
@@ -28,7 +29,7 @@ const pie=computed(()=>({color:colors.value,tooltip:{valueFormatter:money},serie
 <section class="panel" v-if="s.can('orders')"><h2>{{L('最近订单','Recent orders')}}<router-link to="/orders">{{L('全部订单','All orders')}} <el-icon><ArrowRight/></el-icon></router-link></h2>
 <div class="scroll"><table><thead><tr><th>{{L('订单编号','Order')}}</th><th>{{L('客户','Customer')}}</th><th>{{L('创建日期','Created')}}</th><th>{{L('状态','Status')}}</th><th>{{L('金额','Amount')}}</th></tr></thead><tbody><tr v-for="o in d.recent.slice(0,5)" :key="o.id"><td><router-link :to="'/orders/'+o.id">{{o.id}}</router-link></td><td>{{o.customerName}}</td><td>{{date(o.events[0].time).slice(0,10)}}</td><td><span :class="['pill',o.status]">{{T(o.status)}}</span></td><td>{{money(o.totalFen)}}</td></tr></tbody></table></div><el-empty v-if="!d.recent.length"/></section>
 <section class="panel" v-if="s.can('inventory')"><h2><span><el-icon color="#ef951d"><Warning/></el-icon> {{L('库存预警','Low stock')}} ({{d.low.length}})</span><router-link to="/inventory?status=low">{{L('查看全部','View all')}} <el-icon><ArrowRight/></el-icon></router-link></h2>
-<router-link class="stockrow" v-for="p in d.low.slice(0,5)" :key="p.id" :to="'/inventory?q='+encodeURIComponent(p.sku)"><b class="thumb">{{p.name.slice(0,1)}}</b><div>{{p.name}}<small>{{p.sku}}</small></div><span :class="['pill',p.stock?'pending':'danger']">{{p.stock?L('剩余 ','Left ')+p.stock:L('缺货','Out')}}</span></router-link><el-empty v-if="!d.low.length"/></section>
+<router-link class="stockrow" v-for="p in d.low.slice(0,5)" :key="p.id" :to="'/inventory?q='+encodeURIComponent(p.sku)"><Thumb :image="p.image"/><div>{{p.name}}<small>{{p.sku}}</small></div><span :class="['pill',p.stock?'pending':'danger']">{{p.stock?L('剩余 ','Left ')+p.stock:L('缺货','Out')}}</span></router-link><el-empty v-if="!d.low.length"/></section>
 </div>
 <section class="panel" v-if="s.can('orders')"><h2>{{L('热销商品','Best sellers')}}</h2><div class="rank" v-for="(p,i) in d.top" :key="p.id"><strong>0{{i+1}}</strong>{{p.name}}<el-progress :percentage="p.qty/d.top[0].qty*100" :show-text="false"/>{{p.qty}} {{L('件','pcs')}}<b>{{money(p.fen)}}</b></div><el-empty v-if="!d.top.length"/></section>
 </template>
