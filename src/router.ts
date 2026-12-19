@@ -5,11 +5,11 @@ import type {useApp} from './store'
 import Login from './views/Login.vue'
 import Missing from './views/Missing.vue'
 export const router=createRouter({history:createWebHashHistory(),routes:[{path:'/login',component:Login},{path:'/:pathMatch(.*)*',component:Missing}],scrollBehavior:()=>({top:0})})
-export const available:Page[]=['dashboard','products','inventory','logs','orders','customers']
-const view=(p:Page)=>p==='dashboard'?()=>import('./views/Dashboard.vue'):()=>import('./views/Business.vue')
+export const available:Page[]=[...menus]
+const view=(p:Page)=>p==='roles'?()=>import('./views/Roles.vue'):p==='users'?()=>import('./views/Users.vue'):p==='settings'?()=>import('./views/Settings.vue'):p==='dashboard'?()=>import('./views/Dashboard.vue'):()=>import('./views/Business.vue')
 export function installRoutes(s:ReturnType<typeof useApp>){
 let clear:Array<()=>void>=[]
-const home=()=>paths[available.find(p=>s.can(p))??'dashboard']
+const home=()=>s.role?.id==='warehouse'&&s.can('inventory')?paths.inventory:paths[available.find(p=>s.can(p))??'dashboard']
 watch(()=>[s.user?.id,s.role?.id,s.role?.permissions.join(',')].join('|'),()=>{
 clear.forEach(fn=>fn());clear=[]
 for(const name of available.filter(p=>s.can(p))){

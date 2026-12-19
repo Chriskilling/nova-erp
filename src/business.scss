@@ -14,3 +14,4 @@ select:focus,input:focus{outline-color:var(--accent)}
 .el-drawer .el-drawer__header{margin-bottom:0}
 @media(max-width:1023px){.business .scroll:not(.pager){max-height:55vh}.filters select,.fields input,.filters .el-input{height:44px}}
 @media(max-width:680px){.fields,.lineitem{grid-template-columns:100%}.lineitem .el-button{margin:0!important}.data td:last-child,.data th:last-child{position:static}.title>div{display:flex;flex-wrap:wrap;gap:5px;.el-button{margin:0}}}
+.stack{display:grid;gap:16px;max-width:960px}.pref{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:14px 4px}.roles .hit{padding:14px}.el-dropdown-menu{max-height:65vh;overflow:auto}.profile span{max-width:110px;overflow-wrap:anywhere;white-space:normal}

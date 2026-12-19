@@ -1,3 +1,4 @@
+import {adminCommand} from './admin'
 import type {DB,Product,Movement,Order,Status} from './model'
 export function check(ok:unknown,code='invalid'):asserts ok {if(!ok)throw Error(code)}
 const id=()=>crypto.randomUUID()
@@ -74,5 +75,5 @@ const order:Order={id:'SO-'+id().slice(0,8).toUpperCase()+'-'+db.orders.length,c
 check(Number.isSafeInteger(order.totalFen))
 db.orders.unshift(order)
 }else if(scope==='orders')transition(db,String(payload),op,actor)
-else throw Error('invalid')
+else adminCommand(db,action,payload,actor)
 }

@@ -8,6 +8,7 @@ import {paths,type Page} from './domain/model'
 import {useApp} from './store'
 import {L,T} from './locales'
 import {available} from './router'
+import Login from './views/Login.vue'
 import Appearance from './components/Appearance.vue'
 const icons={dashboard:Grid,products:Goods,inventory:Box,orders:Document,customers:User,settings:Setting,roles:Lock,users:UserFilled,logs:Clock}
 const s=useApp(),route=useRoute(),router=useRouter()
@@ -36,7 +37,7 @@ watch(()=>s.actor,()=>{drawer.value=search.value=false})
 <template>
 <el-config-provider :locale="s.lang==='zh'?zh:en">
 <div class="panel" v-if="s.failed"><h2>{{L('无法读取本地数据，请检查存储。','Cannot read local data. Check storage.')}}</h2><el-button @click="s.load">{{L('重试','Retry')}}</el-button><el-button type="danger" @click="s.reset">{{T('reset')}}</el-button></div>
-<router-view v-else-if="!s.user"/>
+<Login v-else-if="!s.user"/>
 <div v-else class="shell" :class="{collapsed,drawer}">
 <div class="shade" @click="drawer=false"></div>
 <aside>
