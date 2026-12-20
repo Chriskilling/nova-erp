@@ -1,6 +1,9 @@
+import { extras, rights, type Extension } from '../v2/schema'
 export const localId = () =>
   crypto.randomUUID?.() ??
-  Array.from(crypto.getRandomValues(new Uint32Array(4)), (n) => n.toString(16).padStart(8, '0')).join('')
+  Array.from(crypto.getRandomValues(new Uint32Array(4)), (n) =>
+    n.toString(16).padStart(8, '0'),
+  ).join('')
 export const menus = [
   'dashboard',
   'products',
@@ -11,20 +14,29 @@ export const menus = [
   'users',
   'roles',
   'settings',
+  ...extras,
 ] as const
 export type Page = (typeof menus)[number]
 export const actions: Record<Page, string[]> = {
+  ...(Object.fromEntries(extras.map((p) => [p, rights(p)])) as Record<
+    (typeof extras)[number],
+    string[]
+  >),
   dashboard: [],
-  products: ['create', 'edit', 'delete', 'export'],
-  inventory: ['in', 'out'],
+  products: ['create', 'edit', 'delete', 'export', 'import'],
+  inventory: ['in', 'out', 'export'],
   logs: [],
-  orders: ['create', 'ship', 'complete', 'cancel', 'export'],
+  orders: ['create', 'ship', 'complete', 'cancel', 'export', 'print', 'pdf'],
   customers: ['create', 'edit', 'delete'],
-  users: ['create', 'edit'],
+  users: ['create', 'edit', 'export'],
   roles: ['create', 'edit', 'delete'],
   settings: ['reset'],
 }
 export const paths: Record<Page, string> = {
+  ...(Object.fromEntries(extras.map((p) => [p, '/' + p])) as Record<
+    (typeof extras)[number],
+    string
+  >),
   dashboard: '/dashboard',
   products: '/products',
   inventory: '/inventory',
@@ -36,6 +48,15 @@ export const paths: Record<Page, string> = {
   settings: '/settings',
 }
 export interface Product {
+  bins?: Record<string, number>
+  brand?: string
+  spec?: string
+  unit?: string
+  code?: string
+  buy?: number
+  created?: number
+  updated?: number
+  group?: string
   id: string
   sku: string
   name: string
@@ -47,6 +68,13 @@ export interface Product {
   active: boolean
 }
 export interface Customer {
+  owner?: string
+  level?: string
+  origin?: string
+  kind?: string
+  contact?: string
+  note?: string
+  code?: string
   id: string
   name: string
   phone: string
@@ -54,6 +82,12 @@ export interface Customer {
   createdAt: number
 }
 export interface User {
+  dept?: string
+  job?: string
+  username?: string
+  phone?: string
+  created?: number
+  last?: number
   id: string
   name: string
   roleId: string
@@ -61,6 +95,7 @@ export interface User {
   avatar: number
 }
 export interface Role {
+  scope?: 'all' | 'self' | 'dept'
   id: string
   name: string
   permissions: string[]
@@ -75,9 +110,16 @@ export interface Line {
   qty: number
 }
 export interface Order {
+  warehouse?: string
+  address?: string
+  carrier?: string
+  tracking?: string
   id: string
   customerId: string
   customerName: string
+  contact?: string
+  note?: string
+  creator?: string
   lines: Line[]
   totalFen: number
   status: Status
@@ -86,7 +128,21 @@ export interface Order {
 export interface Movement {
   id: string
   productId: string
-  type: 'initial' | 'in' | 'out' | 'ship'
+  warehouse?: string
+  sku?: string
+  name?: string
+  type:
+    | 'transferIn'
+    | 'transferOut'
+    | 'receive'
+    | 'back'
+    | 'refund'
+    | 'gain'
+    | 'loss'
+    | 'initial'
+    | 'in'
+    | 'out'
+    | 'ship'
   delta: number
   before: number
   after: number
@@ -96,6 +152,7 @@ export interface Movement {
   reason: string
 }
 export interface DB {
+  v2?: Extension
   products: Product[]
   customers: Customer[]
   orders: Order[]

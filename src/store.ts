@@ -1,3 +1,8 @@
+import { project } from './v2/access'
+import { read, save } from './v2/storage'
+import type { Audit } from './v2/schema'
+import { localId } from './domain/model'
+import { audit } from './v2/commands'
 import { computed, ref, watchEffect } from 'vue'
 import { defineStore } from 'pinia'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -7,7 +12,9 @@ import type { DB } from './domain/model'
 const session = 'nova.session.v1',
   prefs = 'nova.prefs.v1'
 export const useApp = defineStore('app', () => {
-  const db = ref<DB>({ users: [], products: [], roles: [], orders: [], logs: [], customers: [] })
+  // Rejected commands cannot write their partial snapshots back to storage.
+  const failures = ref<Audit[]>([])
+  const raw = ref<DB>({ users: [], products: [], roles: [], orders: [], logs: [], customers: [] })
   const busy = ref(false),
     failed = ref(false),
     ready = ref(false),
@@ -16,12 +23,20 @@ export const useApp = defineStore('app', () => {
   const dark = ref(false),
     brand = ref(0),
     lang = i18n.global.locale
+  const db = computed({
+    get: () => project(raw.value, actor.value),
+    set: (x: DB) => {
+      raw.value = x
+    },
+  })
   const user = computed(() => db.value.users.find((u) => u.id === actor.value && u.active))
   const role = computed(() => db.value.roles.find((r) => r.id === user.value?.roleId))
   const can = (key: string) => allowed(db.value, actor.value, key)
   const color = computed(
     () =>
-      (dark.value ? ['#92b4ff', '#53daba', '#bda4ff'] : ['#2457d6', '#007d68', '#7340d3'])[brand.value],
+      (dark.value ? ['#92b4ff', '#53daba', '#bda4ff'] : ['#2457d6', '#007d68', '#7340d3'])[
+        brand.value
+      ],
   )
   try {
     const p = JSON.parse(localStorage.getItem(prefs) || '{}')
@@ -67,6 +82,25 @@ export const useApp = defineStore('app', () => {
     try {
       if (id) localStorage.setItem(session, id)
       else localStorage.removeItem(session)
+      try {
+        const d = read(),
+          u = d.users.find((x) => x.id === id)
+        if (u) u.last = Date.now()
+        audit(d, id || actor.value, id ? (actor.value ? 'switchUser' : 'login') : 'logout')
+        save(d)
+        db.value = d
+      } catch {
+        ElMessage.warning(T('saveError'))
+      }
+      if (actor.value && actor.value !== id) {
+        try {
+          const prefix = 'nova.tabs.' + actor.value + '.'
+          for (const key of Object.keys(sessionStorage))
+            if (key.startsWith(prefix)) sessionStorage.removeItem(key)
+        } catch {
+          // A disabled session store also prevents restoring tabs.
+        }
+      }
       actor.value = id
     } catch {
       if (!id) {
@@ -109,13 +143,29 @@ export const useApp = defineStore('app', () => {
     try {
       db.value = await submit(action, actor.value, payload)
       if (['settings.reset', 'recover'].includes(action)) {
+        failures.value = []
         login('')
         failed.value = false
       }
       ElMessage.success({ message: T('saved'), duration: 1500, grouping: true })
       return true
     } catch (e) {
-      ElMessage.error(e instanceof Error ? T(e.message) : T('saveError'))
+      const key = e instanceof Error && /^[a-zA-Z]{2,24}$/.test(e.message) ? e.message : 'saveError'
+      if (actor.value) {
+        failures.value = [
+          {
+            id: localId(),
+            actor: actor.value,
+            action,
+            time: Date.now(),
+            source: '',
+            summary: key,
+            failed: true,
+          },
+          ...failures.value,
+        ].slice(0, 100)
+      }
+      ElMessage.error(T(key))
       return false
     } finally {
       busy.value = false
@@ -139,6 +189,7 @@ export const useApp = defineStore('app', () => {
   }
   return {
     db,
+    failures: computed(() => (can('audit') ? failures.value : [])),
     user,
     role,
     actor,

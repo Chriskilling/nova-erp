@@ -228,7 +228,7 @@ html.dark input[type='date'] {
   .orders .inline-date {
     display: block;
   }
-  .orders .data :is(th, td):nth-child(6) {
+  .orders .data:not(.grid8) :is(th, td):nth-child(6) {
     display: none;
   }
   .business .data :is(th, td):last-child {
@@ -258,7 +258,7 @@ html.dark input[type='date'] {
   .business .data .el-button {
     min-width: auto;
   }
-  .orders .data :is(th, td):nth-child(3) {
+  .orders .data:not(.grid8) :is(th, td):nth-child(3) {
     display: none;
   }
 }
@@ -278,7 +278,7 @@ html.dark input[type='date'] {
 /* The heading, optional tabs, filters and pager keep their intrinsic height. */
 @media (min-width: 1024px) and (min-height: 630px) {
   main:has(> .business) {
-    height: calc(100dvh - 64px);
+    height: calc(100dvh - 104px);
     display: flex;
     flex-direction: column;
     max-width: 1840px;

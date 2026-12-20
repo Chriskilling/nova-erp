@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 const base = process.env.BASE || 'http://127.0.0.1:5177/'
 const browser = await chromium.launch({ channel: process.env.CHANNEL || 'chrome' })
 const label = process.argv[2] || 'after'
-const dir = 'docs/screenshots/phase7/' + label
+const dir = process.env.SCREENSHOT_DIR || 'docs/screenshots/phase7/' + label
 mkdirSync(dir, { recursive: true })
 const errors = []
 try {

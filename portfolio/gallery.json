@@ -1,0 +1,56 @@
+{
+  "screenshots/zh-CN": [
+    "screenshots/zh-CN/01-login.png",
+    "screenshots/zh-CN/02-dashboard.png",
+    "screenshots/zh-CN/03-product-management.png",
+    "screenshots/zh-CN/04-product-edit.png",
+    "screenshots/zh-CN/05-excel-import.png",
+    "screenshots/zh-CN/06-excel-validation.png",
+    "screenshots/zh-CN/07-inventory.png",
+    "screenshots/zh-CN/08-inventory-history.png",
+    "screenshots/zh-CN/09-order-management.png",
+    "screenshots/zh-CN/10-order-create.png",
+    "screenshots/zh-CN/11-order-detail.png",
+    "screenshots/zh-CN/12-order-print.png",
+    "screenshots/zh-CN/13-customer-management.png",
+    "screenshots/zh-CN/14-role-permission.png",
+    "screenshots/zh-CN/15-table-settings.png",
+    "screenshots/zh-CN/16-system-settings.png"
+  ],
+  "screenshots/en-US": [
+    "screenshots/en-US/02-dashboard.png",
+    "screenshots/en-US/03-product-management.png",
+    "screenshots/en-US/05-excel-import.png",
+    "screenshots/en-US/07-inventory.png",
+    "screenshots/en-US/09-order-management.png",
+    "screenshots/en-US/11-order-detail.png",
+    "screenshots/en-US/12-order-print.png",
+    "screenshots/en-US/14-role-permission.png",
+    "screenshots/en-US/15-table-settings.png"
+  ],
+  "screenshots/dark": [
+    "screenshots/dark/02-dashboard.png",
+    "screenshots/dark/07-inventory.png",
+    "screenshots/dark/09-order-management.png"
+  ],
+  "posters/zh-CN": [
+    "posters/zh-CN/01-cover.png",
+    "posters/zh-CN/02-dashboard.png",
+    "posters/zh-CN/03-products.png",
+    "posters/zh-CN/04-inventory.png",
+    "posters/zh-CN/05-orders.png",
+    "posters/zh-CN/06-table.png",
+    "posters/zh-CN/07-permission.png",
+    "posters/zh-CN/08-theme.png"
+  ],
+  "posters/en-US": [
+    "posters/en-US/01-cover.png",
+    "posters/en-US/02-dashboard.png",
+    "posters/en-US/03-products.png",
+    "posters/en-US/04-inventory.png",
+    "posters/en-US/05-orders.png",
+    "posters/en-US/06-table.png",
+    "posters/en-US/07-permission.png",
+    "posters/en-US/08-theme.png"
+  ]
+}

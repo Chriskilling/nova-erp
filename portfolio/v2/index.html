@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <link rel="icon" href="../nova.svg" type="image/svg+xml" />
+  <title>Nova ERP 2.0 · Portfolio</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 1540px;
+      padding: 0 5vw 4rem;
+      color: #162440;
+      background: #f6f8fd;
+      font:
+        16px/1.6 system-ui,
+        'Microsoft YaHei',
+        sans-serif;
+    }
+    header,
+    footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    header {
+      padding: 1.6rem 0;
+      border-bottom: 1px solid #dbe3ef;
+    }
+    b {
+      font-size: 21px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    button {
+      font: inherit;
+      padding: 6px 16px;
+      color: #234bbb;
+      border: 1px solid #cad6ed;
+      background: white;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    h1 {
+      font-size: clamp(28px, 3.2vw, 50px);
+      margin: 42px 0 8px;
+      line-height: 1.25;
+    }
+    p {
+      margin: 0 0 32px;
+      color: #51627d;
+      max-width: 850px;
+    }
+    main {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr));
+      gap: 26px;
+    }
+    main button {
+      text-align: left;
+      color: inherit;
+      font-weight: 600;
+      padding: 0;
+      border-radius: 14px;
+      overflow: hidden;
+      border-color: #dae3f3;
+    }
+    button:hover,
+    button:focus-visible {
+      border-color: #2858dc;
+      color: #2858dc;
+    }
+    main img {
+      display: block;
+      width: 100%;
+      aspect-ratio: 1.6;
+      border-bottom: 1px solid #e2eaf8;
+    }
+    span {
+      display: block;
+      padding: 13px 18px;
+    }
+    em {
+      font-style: normal;
+      color: #3866c2;
+      margin-right: 15px;
+      font-variant-numeric: tabular-nums;
+    }
+    dialog {
+      border: 0;
+      padding: 0;
+      max-width: 97vw;
+      max-height: 98dvh;
+      border-radius: 12px;
+    }
+    dialog::backdrop {
+      background: #0d1834db;
+    }
+    dialog img {
+      display: block;
+      max-width: 96vw;
+      max-height: calc(96dvh - 74px);
+    }
+    footer {
+      padding: 10px;
+      font-size: 14px;
+    }
+    footer button {
+      padding: 6px 11px;
+    }
+  </style>
+  <header>
+    <b><img src="../nova.svg" width="32" alt="" /> Nova ERP 2.0</b
+    ><button id="language">English</button>
+  </header>
+  <h1></h1>
+  <p></p>
+  <main></main>
+  <dialog>
+    <img alt="" />
+    <footer>
+      <button id="prev">←</button><strong></strong><button id="next">→</button
+      ><button id="closeBtn">×</button>
+    </footer>
+  </dialog>
+  <script>
+    const files = [
+      '01-home.png',
+      '02-dashboard.png',
+      '03-products.png',
+      '04-product-info.png',
+      '05-purchase.png',
+      '06-purchase-detail.png',
+      '07-receipts.png',
+      '08-suppliers.png',
+      '09-orders.png',
+      '10-orders-SO-260918.png',
+      '11-customers-C1.png',
+      '12-inventory.png',
+      '13-transfer.png',
+      '14-counting.png',
+      '15-approval.png',
+      '16-timeline.png',
+      '17-salesReport.png',
+      '18-inbox.png',
+      '19-system-users.png',
+      '20-system-roles.png',
+      '21-audit.png',
+      '22-dark.png',
+      '23-english.png',
+      '24-english-purchase.png',
+    ]
+    const names = [
+      '工作台|数据概览|商品管理|商品详情|采购订单|采购单详情|采购入库|供应商管理|销售订单|销售单详情|客户详情|多仓库存|库存调拨|库存盘点|审批中心|审批时间线|销售报表|消息中心|组织架构|角色权限|操作日志|深色模式|英文工作台|英文采购订单',
+      'Workspace|Dashboard|Products|SKU details|Purchase orders|Purchase details|Receipts|Suppliers|Sales orders|Order details|Customer profile|Warehouse inventory|Transfers|Stocktakes|Approvals|Approval history|Sales report|Inbox|Organization|Roles and permissions|Activity log|Dark theme|English workspace|English purchase orders',
+    ].map((x) => x.split('|'))
+    const el = (s) => document.querySelector(s),
+      modal = el('dialog')
+    let en = 0,
+      index = 0
+    function show(n) {
+      index = (n + files.length) % files.length
+      el('dialog img').src = 'screenshots/' + files[index]
+      el('strong').textContent = el('dialog img').alt =
+        index + 1 + ' / ' + files.length + '　' + names[en][index]
+      modal.showModal()
+    }
+    function render() {
+      document.documentElement.lang = en ? 'en' : 'zh-CN'
+      el('#language').textContent = en ? '中文' : 'English'
+      el('h1').textContent = en
+        ? 'From purchase approval to order fulfillment'
+        : '从采购审批到销售履约'
+      el('p').textContent = en
+        ? 'Trace receipts, warehouse transfers and returns across six demo roles. These 24 screens come from a running Vue 3 application with fictional data and browser-local permissions.'
+        : '通过六种演示角色，跟踪分批收货、跨仓调拨与退货。以下 24 张截图均来自实际运行的 Vue 3 应用，业务数据虚构，权限在浏览器本地模拟。'
+      el('main').replaceChildren(
+        ...files.map((file, i) => {
+          const card = document.createElement('button')
+          card.innerHTML =
+            '<img loading="lazy" alt="" src="screenshots/' +
+            file +
+            '"><span><em>' +
+            file.slice(0, 2) +
+            '</em>' +
+            names[en][i] +
+            '</span>'
+          card.onclick = () => show(i)
+          return card
+        }),
+      )
+    }
+    el('#language').onclick = () => {
+      en = 1 - en
+      render()
+    }
+    el('#prev').onclick = () => show(index - 1)
+    el('#next').onclick = () => show(index + 1)
+    el('#closeBtn').onclick = () => modal.close()
+    modal.onkeydown = (e) => {
+      if (e.key === 'ArrowRight') show(index + 1)
+      if (e.key === 'ArrowLeft') show(index - 1)
+    }
+    render()
+  </script>
+</html>

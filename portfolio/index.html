@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Nova ERP · Portfolio</title>
+  <link rel="icon" href="nova.svg" />
+  <link rel="stylesheet" href="site.css" />
+  <header>
+    <nav>
+      <a href="#" class="brand"><img src="nova.svg" alt="" />Nova ERP</a
+      ><a href="#features" data-t="功能介绍|Features"></a
+      ><a href="#demo" data-t="操作演示|Walkthrough"></a
+      ><a href="#screens" data-t="界面画廊|Gallery"></a><button id="lang">English</button>
+    </nav>
+  </header>
+  <main>
+    <section class="hero">
+      <div class="wrap">
+        <div>
+          <small>01　 /　 PRODUCT DESIGN & DEVELOPMENT</small>
+          <h1>Nova ERP</h1>
+          <h2 data-t="企业进销存管理系统|Inventory & sales management"></h2>
+          <p
+            data-t="从商品入库到订单发货，在同一个工作台核对库存、追踪客户订单、查看销售趋势。|Follow stock from receipt to dispatch. Review customer orders and track sales trends in one workspace."
+          ></p>
+          <div class="cta">
+            <a href="#demo" data-t="▶　观看实录　01:22|▶　Watch demo　01:22"></a
+            ><a href="#screens" data-t="浏览界面　↘|Explore screens　↘"></a>
+          </div>
+        </div>
+        <button id="hero" class="pic"><img alt="Nova ERP Dashboard" /></button>
+      </div>
+    </section>
+    <div class="wrap stack">
+      <strong data-t="技术栈|Built with"></strong>Vue 3 <span>TypeScript</span> Pinia
+      <span>Element Plus</span> ECharts <span>Vite</span>
+    </div>
+    <section class="wrap" id="features">
+      <small>02　 /　 FEATURES</small>
+      <h2 data-t="业务流程与工作台|Inside the workspace"></h2>
+      <p
+        data-t="先检查导入数据，再记录出入库。订单按发货时的余量校验，销售额按已完成订单统计。|Validate imports, trace inventory changes and check availability at dispatch. Sales reports count completed orders only."
+      ></p>
+      <div id="cards" class="grid"></div>
+    </section>
+    <section id="demo">
+      <div class="wrap">
+        <small>03　 /　 WALKTHROUGH</small>
+        <h2 data-t="跟着一笔订单看库存变化|Follow one order from entry to dispatch"></h2>
+        <p
+          data-t="12 件期初库存，入库 3 件，发货 10 件，余量触及 5 件预警线。|Start with 12 units, receive 3 and ship 10. The remaining 5 trigger a low-stock alert. Chinese captions."
+        ></p>
+        <video controls playsinline preload="metadata" src="video/nova.mp4"></video>
+      </div>
+    </section>
+    <section id="screens" class="wrap">
+      <small>04　 /　 SCREEN GALLERY</small>
+      <h2 data-t="高清界面画廊|Screen gallery"></h2>
+      <div id="tabs">
+        <button data-mode="zh-CN">中文</button><button data-mode="en-US">English</button
+        ><button data-mode="dark" data-t="深色模式|Dark mode"></button>
+      </div>
+      <div class="grid" id="shots"></div>
+    </section>
+    <footer
+      class="wrap"
+      data-t="Nova ERP　 /　 个人前端作品 · 全部数据为模拟数据，登录与权限仅用于演示。|Nova ERP　 /　 Personal front-end project. Fictional data, simulated login and client-side permissions."
+    ></footer>
+  </main>
+  <dialog>
+    <button id="close" aria-label="Close">×</button><img alt="" />
+    <div>
+      <button id="prev" aria-label="Previous">←</button><span></span
+      ><button id="next" aria-label="Next">→</button>
+    </div>
+  </dialog>
+  <script type="module" src="site.mjs"></script>
+</html>

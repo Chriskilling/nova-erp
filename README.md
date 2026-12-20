@@ -1,12 +1,48 @@
-# Nova ERP
+# Nova ERP 2.0
+
+[English](README.en.md) · [架构](docs/v2/V2_ARCHITECTURE.md) · [验收](docs/v2/V2_ACCEPTANCE.md) · [实测报告](docs/v2/V2_FINAL_REPORT.md) · [作品集](portfolio/v2/README.md)
+
+多仓进销存前端作品，支持采购分批收货、销售履约、双向退货、跨仓调拨、盘点、审批、消息和经营报表。Vue 3 + TypeScript + Pinia，全部业务在浏览器本地模拟。仅限虚构数据，演示登录和角色不提供安全隔离。
+
+![V2 工作台](portfolio/v2/screenshots/01-home.png)
+
+## 本地运行 V2
+
+使用 Node 22.13+ 的 22.x 和 npm 10。进入项目目录，执行以下命令。
+
+~~~sh
+npm ci
+npm run dev -- --host 127.0.0.1 --port 5192
+~~~
+
+打开 [工作台](http://127.0.0.1:5192/)，一键体验或使用 admin / nova2026。头像菜单切换六类演示角色。采购员建立采购单并提交，主管审核，仓管员按两次到货入库，管理员从采购报表、库存流水与操作日志核对。销售员可从已完成订单发起退货。观察员可浏览基础目录与概览。切换账号前请保存草稿。
+
+首次读取 V1 业务库将校验并备份后原地升级，旧角色不会自动获得新增操作授权。完整演示数据可在新的浏览器配置文件体验。管理员主动重置将覆盖当前业务数据。不同端口不共享存储。请勿导入真实资料。
+
+运行 npm run typecheck、npm run test、npm run build。用 npm run preview -- --host 127.0.0.1 --port 4192 预览 dist。独立回归 npm run test:v2 默认访问 5192，使用本地 Chrome。其他测试端口与历史截图保护见[验收步骤](docs/v2/V2_ACCEPTANCE.md)。静态目录整包复制，保留相对路径与 Hash 路由。
+
+---
+
+## V1 历史文档与兼容功能
+
+下文保留初版说明、部署准备和原截图。单仓、三角色、首屏概览、数据规模和旧模板描述仅对应 V1。V2 使用多仓、独立工作台与兼容旧格式的扩展模板。旧版海报与视频仍对应 V1。
+
 
 Vue 3 单仓进销存演示应用。面向客户演示商品维护、库存追踪、销售履约和前端权限配置。界面可切换中文和英文、浅色和深色。仅使用虚构数据，无支付和真实身份认证。
 
 ![工作台](screenshots/02-dashboard.png)
 
+## 第八阶段
+
+[验收报告](docs/PHASE8_REPORT.md) · [表格接入指南](docs/TABLE_COMPONENT.md) · [实机截图](docs/screenshots/phase8/)
+
+管理员在商品页下载 XLSX 模板并导入，SKU 请保留文本格式。订单列表或详情进入打印预览，可生成带中文字体的 PDF。已有角色的新增权限由管理员显式配置，无需重置业务数据。
+
+运行 `node tests/excel-fixtures.mjs` 生成本地样本。设置 BASE 为运行中的站点地址后执行 `npm run test:phase8`，默认访问 http://127.0.0.1:5188/ 并刷新第八阶段截图。PDF.js 测试使用 Node 22.13 以上的 22.x。
+
 ## 快速开始
 
-推荐 Node.js 22.12 或更高的 22.x，npm 10。本次在 Windows、Node 22.23.4 和 npm 10.9.9 上验收。在本目录运行以下命令。
+推荐 Node.js 22.13 或更高的 22.x，npm 10。本次在 Windows、Node 22.23.4 和 npm 10.9.9 上验收。在本目录运行以下命令。
 
 ```sh
 npm install

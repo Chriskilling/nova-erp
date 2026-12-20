@@ -1,13 +1,18 @@
 <script setup lang="ts">
+import { date } from '../domain/model'
+import { actionLabel } from '../v2/grid'
 import { useUnsaved } from '../unsaved'
-import { computed, ref } from 'vue'
+import { computed, ref, onDeactivated } from 'vue'
 import { useApp } from '../store'
 import { L, T } from '../locales'
 import PB from '../components/PermissionButton.vue'
 const s = useApp(),
   user = ref({ ...s.user! })
-const changed = computed(() => user.value.avatar !== s.user?.avatar || user.value.name !== s.user?.name)
+const changed = computed(
+  () => user.value.avatar !== s.user?.avatar || user.value.name !== s.user?.name,
+)
 useUnsaved(() => changed.value)
+onDeactivated(() => (user.value = { ...s.user! }))
 </script>
 <template>
   <div class="title">
@@ -16,6 +21,23 @@ useUnsaved(() => changed.value)
   <div class="stack">
     <section class="panel">
       <h2>{{ L('个人资料', 'Profile') }}</h2>
+      <p>
+        {{ s.db.v2?.books.departments.find((x) => x.id === user.dept)?.name }} ·
+        {{ s.db.v2?.books.jobs.find((x) => x.id === user.job)?.name }} · {{ s.role?.name }}　{{
+          L('上次登录', 'Last login')
+        }}
+        {{ user.last ? date(user.last) : '—' }}
+      </p>
+      <details>
+        <summary>{{ L('我的活动', 'My activity') }}</summary>
+        <div
+          class="vline"
+          v-for="x in s.db.v2?.audit.filter((x) => x.actor === user.id).slice(0, 12)"
+          :key="x.id"
+        >
+          {{ actionLabel(x.action) }} {{ date(x.time) }}
+        </div>
+      </details>
       <form class="fields" @submit.prevent="s.run('settings', user)">
         <label
           >{{ L('演示昵称', 'Demo nickname')

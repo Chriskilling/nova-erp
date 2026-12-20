@@ -1,0 +1,156 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  font:
+    30px Arial,
+    'Microsoft YaHei',
+    sans-serif;
+  color: #112649;
+  background:
+    radial-gradient(ellipse at 95% 90%, #c2d7ff, transparent 66%),
+    linear-gradient(118deg, #f9fbff, #edf4ff);
+  overflow: hidden;
+}
+header,
+footer {
+  position: absolute;
+  left: 90px;
+  right: 90px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  font-size: 30px;
+  font-weight: bold;
+}
+header {
+  top: 54px;
+}
+header img {
+  width: 46px;
+}
+small {
+  margin-left: auto;
+  letter-spacing: 3px;
+  font-size: 18px;
+  color: #3260c9;
+}
+footer {
+  bottom: 40px;
+  color: #47618e;
+  font-size: 18px;
+  letter-spacing: 3px;
+}
+footer:before {
+  content: '';
+  width: 44px;
+  height: 3px;
+  background: #3168ed;
+}
+h1 {
+  font-size: 68px;
+  margin: 0 0 16px;
+  letter-spacing: -2px;
+  line-height: 1.18;
+}
+p {
+  margin: 0;
+  line-height: 1.6;
+  color: #425a7d;
+  font-size: 32px;
+}
+article {
+  position: absolute;
+  left: 90px;
+  top: 153px;
+}
+figure {
+  position: absolute;
+  margin: 0;
+  border-radius: 22px;
+  overflow: hidden;
+  box-shadow:
+    0 28px 65px -18px #17397750,
+    0 0 0 1px #233f7b15;
+  background: white;
+}
+figure img {
+  position: absolute;
+}
+b {
+  display: block;
+  font-size: 44px;
+  margin-bottom: 25px;
+  color: #2457d6;
+}
+body.en b {
+  font-size: 39px;
+}
+.cover article,
+.table article {
+  width: 540px;
+  top: 350px;
+}
+.cover h1 {
+  font-size: 99px;
+  letter-spacing: -5px;
+}
+.cover p {
+  font-size: 29px;
+}
+.table article {
+  width: 475px;
+}
+.table h1 {
+  font-size: 78px;
+}
+.table p {
+  margin-top: 35px;
+}
+.permission article,
+.dashboard article {
+  text-align: center;
+  right: 90px;
+  top: 119px;
+}
+.theme {
+  background: linear-gradient(130deg, #101c36, #173765);
+  color: white;
+}
+.theme p,
+.theme small,
+.theme footer {
+  color: #c1d7ff;
+}
+.theme figure {
+  box-shadow: 0 30px 70px #050f2990;
+}
+body {
+  height: 1080px;
+}
+.cover:not(.en) p {
+  font-size: 26px;
+}
+.table:not(.en) h1 {
+  max-width: 400px;
+  text-wrap: balance;
+}
+article p {
+  text-wrap: balance;
+}
+.permission footer {
+  font-size: 15px;
+  letter-spacing: 1px;
+}
+.permission footer {
+  max-width: 265px;
+  font-size: 16px;
+  line-height: 1.6;
+}
+.permission footer:before {
+  display: none;
+}
+.cover:not(.en) p {
+  font-size: 25px;
+}

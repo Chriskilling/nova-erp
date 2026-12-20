@@ -1,5 +1,14 @@
 import { createI18n } from 'vue-i18n'
+import {terms} from './v2/schema'
 const dict = {
+ ...terms,
+  import: ['批量导入', 'Import'],
+  print: ['打印订单', 'Print order'],
+  pdf: ['导出 PDF', 'Export PDF'],
+  invalidSku: [
+    'SKU 以字母或数字开头，仅可使用字母、数字、点、横线及下划线，最长 32 位',
+    'Start SKU with a letter or digit. Use up to 32 letters, digits, dots, hyphens or underscores.',
+  ],
   dashboard: ['数据概览', 'Overview'],
   products: ['商品管理', 'Products'],
   inventory: ['库存管理', 'Inventory'],

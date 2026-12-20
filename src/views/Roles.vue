@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, onDeactivated } from 'vue'
 import { useUnsaved, confirmDiscard } from '../unsaved'
 import { ElMessageBox } from 'element-plus'
 import { useApp } from '../store'
@@ -7,7 +7,8 @@ import { L, T } from '../locales'
 import { menus, actions, type Role, type Page } from '../domain/model'
 import PB from '../components/PermissionButton.vue'
 const s = useApp()
-const display = (r: Role) => (['admin', 'sales', 'warehouse'].includes(r.id) ? T(r.id) : r.name)
+const display = (r: Role) =>
+  ['admin', 'sales', 'warehouse', 'buyer', 'chief', 'observer'].includes(r.id) ? T(r.id) : r.name
 function copy(r: Role) {
   return { ...r, permissions: [...r.permissions] }
 }
@@ -21,13 +22,18 @@ const locked = computed(
 )
 const dirty = computed(
   () =>
-    JSON.stringify(active.value) !== JSON.stringify(s.db.roles.find((r) => r.id === active.value.id)),
+    JSON.stringify(active.value) !==
+    JSON.stringify(s.db.roles.find((r) => r.id === active.value.id)),
 )
 useUnsaved(() => dirty.value)
+onDeactivated(() => {
+  if (dirty.value) active.value = copy(s.role ?? s.db.roles[0])
+})
 function choose(r?: Role) {
   if (confirmDiscard()) active.value = r ? copy(r) : { name: '', id: '', permissions: ['settings'] }
 }
 function has(k: string) {
+  if (k === 'home') return true
   return active.value.id === 'admin' || active.value.permissions.includes(k)
 }
 function toggle(p: Page, a?: string) {
@@ -112,12 +118,20 @@ async function remove() {
           }}<input name="roleName" maxlength="24" v-model.trim="active.name" :disabled="locked"
         /></label>
       </div>
+      <label
+        >{{ L('业务数据范围', 'Record scope') }}
+        <select class="vinput" :disabled="locked" v-model="active.scope">
+          <option :value="undefined">{{ L('全部', 'All') }}</option>
+          <option value="dept">{{ L('本部门', 'Department') }}</option>
+          <option value="self">{{ L('本人', 'Own records') }}</option>
+        </select></label
+      >
       <div class="tree" v-for="p in menus" :key="p">
         <label
           ><input
             type="checkbox"
             :checked="has(p)"
-            :disabled="locked || p === 'settings'"
+            :disabled="locked || p === 'settings' || p === 'home'"
             @change="toggle(p)"
           />{{ T(p) }}</label
         >

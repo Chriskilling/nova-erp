@@ -1,0 +1,351 @@
+.shell aside .brand {
+  flex: none;
+  height: 64px;
+}
+.rail {
+  overflow: auto;
+  flex: 1;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+.rail nav {
+  padding: 2px 0;
+}
+.rail nav button {
+  height: 37px;
+  margin: 2px 0;
+  font-size: 14px;
+}
+.rail nav .groupV {
+  font-size: 12px;
+  letter-spacing: 0.6px;
+  height: 30px;
+  margin-top: 8px;
+  justify-content: space-between;
+  font-weight: 650;
+}
+.groupV.here {
+  color: var(--accent);
+}
+.shell aside .foot {
+  padding: 15px 10px;
+  border-top: 1px solid var(--line);
+}
+.vstrip {
+  display: flex;
+  align-items: center;
+  overflow-x: auto;
+  gap: 5px;
+  height: 40px;
+  padding: 4px 20px;
+  background: var(--card);
+  border-bottom: 1px solid var(--line);
+  scrollbar-width: none;
+  scroll-padding-inline: 12px 58px;
+  position: sticky;
+  top: 64px;
+  z-index: 8;
+}
+.vstrip > div {
+  flex-shrink: 0;
+  white-space: nowrap;
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 13px;
+  color: var(--sub);
+}
+.vstrip button + button {
+  margin-left: 10px;
+}
+.vstrip .more {
+  margin-left: auto;
+  position: sticky;
+  right: 0;
+  background: var(--card);
+  padding: 5px;
+}
+.chosen,
+.vstrip > div:hover,
+.vstrip .chosen,
+.vbtn:hover {
+  color: var(--accent);
+  background: var(--tint);
+}
+.vcontext {
+  position: fixed;
+  z-index: 100;
+  width: 182px;
+  box-shadow: 0 8px 32px #14295022;
+}
+.numV {
+  font: 11px Arial;
+  position: absolute;
+  top: -2px;
+  right: -3px;
+  background: #da4141;
+  color: white;
+  border-radius: 12px;
+  padding: 2px 4px;
+}
+.el-dropdown-menu {
+  max-height: 72vh;
+  overflow: auto;
+}
+.vpage {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.vpage .title {
+  margin: 0;
+}
+.vpage h2,
+.vdoc h2 {
+  font-size: 17px;
+  margin: 0 0 16px;
+}
+.vgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 16px;
+}
+.vsplit {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(300px, 1fr);
+  gap: 16px;
+}
+.vpage .panel {
+  min-width: 0;
+}
+.vbar {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-bottom: 16px;
+}
+.vbar > * {
+  max-width: 100%;
+}
+.vbar :is(select, input),
+.vgrid :is(select, input),
+.vdoc :is(select, input, textarea),
+.vinput {
+  border: 1px solid var(--line);
+  color: var(--ink);
+  background: var(--card);
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 7px;
+  min-width: 0;
+  max-width: 100%;
+  font: inherit;
+}
+.vgrid label,
+.vdoc label {
+  display: grid;
+  gap: 7px;
+  color: var(--sub);
+  font-size: 13px;
+}
+.vdoc :is(input, select) {
+  color: var(--ink);
+  width: 100%;
+}
+.vdoc h2:not(:first-child) {
+  margin-top: 25px;
+}
+.vdoc .vbar {
+  margin-top: 15px;
+}
+.vdoc table td,
+.vdoc table th {
+  padding: 10px 8px;
+}
+.vdoc table {
+  min-width: 660px;
+}
+.vdoc table input {
+  min-width: 80px;
+}
+.vdoc .scroll {
+  overflow: auto;
+}
+.vdoc .scroll select {
+  min-width: 190px;
+}
+.vbtn {
+  color: var(--accent);
+  padding: 5px 8px;
+  border-radius: 6px;
+}
+.vline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--line);
+  width: 100%;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.vline:last-child {
+  border: none;
+}
+.vline small,
+.vpage small,
+.vdoc small {
+  color: var(--sub);
+  font-size: 13px;
+  font-weight: 400;
+}
+.vline:hover {
+  color: var(--accent);
+}
+.vstat {
+  text-align: left;
+}
+.vstat strong {
+  display: block;
+  font-size: 26px;
+  letter-spacing: -0.5px;
+  margin-top: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.vstat .el-icon {
+  float: right;
+  color: var(--accent);
+  background: var(--tint);
+  border-radius: 10px;
+  padding: 7px;
+  font-size: 34px;
+}
+.vhero {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  background: linear-gradient(112deg, var(--card), var(--tint));
+  padding: 24px;
+}
+.vhero .avatar {
+  width: 52px;
+  height: 52px;
+  font-size: 24px;
+}
+.vhero h1 {
+  font-size: 23px;
+  margin: 0 0 8px;
+}
+.vpage .chart {
+  height: 255px;
+}
+.vpage .scroll {
+  max-height: calc(100dvh - 395px);
+  min-height: 220px;
+  overflow: auto;
+}
+.vstat:hover {
+  border-color: var(--accent);
+}
+.vpage .title > div {
+  flex-wrap: wrap;
+}
+.vpage .vgrid .panel {
+  padding: 18px;
+}
+.vpage button:disabled {
+  opacity: 0.55;
+}
+.vpage .hit {
+  white-space: normal;
+}
+.vpage input[type='checkbox'],
+.vdoc input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+}
+.vdoc .timeline {
+  padding: 12px 18px;
+  border-left: 2px solid var(--accent);
+  margin: 4px;
+  background: var(--bg);
+  line-height: 1.8;
+}
+@media (max-width: 1100px) {
+  .vsplit {
+    grid-template-columns: 1fr;
+  }
+  .vgrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 640px) {
+  .vgrid {
+    grid-template-columns: 1fr;
+  }
+  .vstrip {
+    padding-inline: 8px;
+  }
+}
+@media print {
+  body:has(.printV) #app,
+  body:has(.printV) .el-drawer__footer,
+  body:has(.printV) .el-drawer__header,
+  body:has(.printV) .el-message,
+  body:has(.printV) .vbar:not(.doc-total) {
+    display: none !important;
+  }
+  body:has(.printV) :is(.el-overlay, .el-drawer__body, .el-drawer, .scroll) {
+    position: static !important;
+    height: auto !important;
+    width: 100% !important;
+    overflow: visible !important;
+    box-shadow: none !important;
+    background: white !important;
+    color: black !important;
+  }
+  .printV * {
+    color: black !important;
+    background: white !important;
+  }
+  .printV tr {
+    break-inside: avoid;
+  }
+}
+.brand-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  background: var(--el-color-primary-light-9);
+  color: var(--el-color-primary);
+  border-radius: 8px 3px;
+  margin-right: 8px;
+  font-weight: 700;
+}
+.orgV {
+  display: grid;
+  grid-template-columns: 190px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.orgV > .panel:first-child {
+  padding: 10px;
+}
+.orgV .users-panel table {
+  min-width: 1120px;
+}
+@media (max-width: 1100px) {
+  .orgV {
+    grid-template-columns: 1fr;
+  }
+  .orgV > .panel:first-child {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .orgV .hit {
+    width: auto;
+  }
+}

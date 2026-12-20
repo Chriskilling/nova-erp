@@ -1,3 +1,4 @@
+import { validateExtension } from '../v2/validate'
 import { type DB, maxQty, skuKey } from '../domain/model'
 function strings(...args: unknown[]) {
   return args.every((x) => typeof x === 'string')
@@ -13,6 +14,7 @@ function index<T extends { id: string }>(rows: T[]) {
 }
 // Reject malformed snapshots before they reach charts, edit forms or route guards.
 export function valid(db: DB) {
+  if (!validateExtension(db)) return false
   const products = index(db.products),
     customers = index(db.customers),
     roles = index(db.roles),
@@ -33,20 +35,33 @@ export function valid(db: DB) {
   index(db.logs)
   const balances = new Map<string, number>()
   for (const m of [...db.logs].reverse()) {
+    const k = JSON.stringify([m.productId, m.warehouse || 'SZ'])
     if (
       !products.has(m.productId) ||
       !validTime(m.time) ||
       !users.has(m.actor) ||
       !Number.isSafeInteger(m.delta) ||
-      m.before !== (balances.get(m.productId) ?? 0) ||
+      m.before !== (balances.get(k) ?? 0) ||
       m.after !== m.before + m.delta ||
       m.after < 0
     )
       return false
     if (
-      !['in', 'out', 'initial', 'ship'].includes(m.type) ||
+      ![
+        'in',
+        'out',
+        'initial',
+        'ship',
+        'receive',
+        'back',
+        'refund',
+        'transferIn',
+        'transferOut',
+        'gain',
+        'loss',
+      ].includes(m.type) ||
       !m.delta ||
-      (m.type === 'out' || m.type === 'ship') !== m.delta < 0
+      ['out', 'ship', 'back', 'loss', 'transferOut'].includes(m.type) !== m.delta < 0
     )
       return false
     if (m.type === 'ship') {
@@ -56,7 +71,7 @@ export function valid(db: DB) {
       rows.set(m.productId, -m.delta)
       shipments.set(m.source, rows)
     }
-    balances.set(m.productId, m.after)
+    balances.set(k, m.after)
   }
   return (
     db.users.some((u) => u.id === 'admin' && u.active && u.roleId === 'admin') &&
@@ -72,7 +87,12 @@ export function valid(db: DB) {
         p.priceFen > 0 &&
         Number.isSafeInteger(p.threshold) &&
         p.threshold >= 0 &&
-        p.stock === (balances.get(p.id) ?? 0),
+        p.stock === Object.values(p.bins ?? { SZ: p.stock }).reduce((a, b) => a + b, 0) &&
+        (db.v2?.books.warehouses ?? [{ id: 'SZ' }]).every(
+          (w) =>
+            (p.bins?.[w.id] ?? (!p.bins && w.id === 'SZ' ? p.stock : 0)) ===
+            (balances.get(JSON.stringify([p.id, w.id])) ?? 0),
+        ),
     ) &&
     db.customers.every((c) => strings(c.name, c.phone, c.email) && validTime(c.createdAt)) &&
     db.orders.every(

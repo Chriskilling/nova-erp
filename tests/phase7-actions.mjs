@@ -39,6 +39,8 @@ try {
   assert(page.url().endsWith('/login'))
   await text('一键体验演示账号').click()
   await at('canvas').first().waitFor()
+  await at('nav').getByText('数据概览',{exact:true}).click()
+  await at('.dash').waitFor()
   assert.equal(await at('.stockrow').count(), 5)
   await page.getByText('显示 5 / 6').waitFor()
   const range = at('.dash h2 small').first()

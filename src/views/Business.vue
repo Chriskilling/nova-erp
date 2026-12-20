@@ -1,20 +1,23 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import ProductInfo from '../v2/ProductInfo.vue'
+import { balance } from '../domain/commands'
+import { exportRows } from '../v2/grid'
+import { onMounted, onDeactivated, nextTick, computed, ref, watch, defineAsyncComponent } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ElMessageBox, ElMessage } from 'element-plus'
 import { Plus, Download } from '@element-plus/icons-vue'
 import { useApp } from '../store'
 import { L, T, cats } from '../locales'
 import {
-  money,
   date,
   deletionReasons,
   type Page,
   type Product,
   type Order,
-  type Customer,
   type Movement,
 } from '../domain/model'
+import { businessColumns, type Entry } from '../table/businessColumns'
+import { snapshot } from '../api'
 import BusinessForm from './BusinessForm.vue'
 import Thumb from '../components/Thumb.vue'
 import SearchForm from '../components/SearchForm.vue'
@@ -24,13 +27,28 @@ const s = useApp(),
   route = useRoute(),
   router = useRouter(),
   scope = route.name as Page
+const preview = ref<Order>()
+const OrderPreview = defineAsyncComponent(() => import('../print/OrderPreview.vue'))
+const ImportDialog = defineAsyncComponent(() => import('../import/ImportDialog.vue'))
+const importing = ref(false)
 const form = ref<InstanceType<typeof BusinessForm>>()
 const inv = scope === 'inventory',
   goods = scope === 'products',
   orders = scope === 'orders',
   logs = scope === 'logs',
   customers = scope === 'customers'
-const initial = () => ({ q: '', status: '', category: '', from: '', to: '' })
+const detail = ref<Product>(),
+  advanced = ref(false)
+const initial = () => ({
+  wh: '',
+  brand: '',
+  group: '',
+  q: '',
+  status: '',
+  category: '',
+  from: '',
+  to: '',
+})
 const source = initial()
 for (const k of Object.keys(source) as (keyof typeof source)[]) {
   const value = route.query[k]
@@ -42,7 +60,10 @@ const page = ref(Math.max(1, Math.floor(Number(route.query.page) || 1))),
   size = ref([10, 20, 50].includes(Number(route.query.size)) ? Number(route.query.size) : 20),
   selected = ref<string[]>([])
 function apply(reset = false) {
-  if (reset) criteria.value = initial()
+  if (reset) {
+    criteria.value = initial()
+    advanced.value = false
+  }
   page.value = 1
   filter.value = { ...criteria.value }
 }
@@ -60,31 +81,53 @@ const statusOptions = computed(() =>
           normal: L('正常', 'Normal'),
         }
       : Object.fromEntries(
-          (orders ? ['pending', 'shipped', 'done', 'cancelled'] : ['initial', 'in', 'out', 'ship']).map(
-            (k) => [k, T(k)],
-          ),
+          (orders
+            ? ['pending', 'shipped', 'done', 'cancelled']
+            : [
+                'initial',
+                'in',
+                'out',
+                'ship',
+                'receive',
+                'back',
+                'refund',
+                'gain',
+                'loss',
+                'transferIn',
+                'transferOut',
+              ]
+          ).map((k) => [k, T(k)]),
         ),
 )
 const rows = computed(() => {
-  const { q, status, category, from, to } = filter.value
+  const { q, status, category, from, to, wh, brand, group } = filter.value
   const match = (...v: string[]) => v.join(' ').toLowerCase().includes(q.trim().toLowerCase())
   const range = (t: number) =>
     (!from || date(t).slice(0, 10) >= from) && (!to || date(t).slice(0, 10) <= to)
   if (orders)
     return s.db.orders.filter(
-      (o) => match(o.id, o.customerName) && (!status || status === o.status) && range(o.events[0].time),
+      (o) =>
+        (!wh || o.warehouse === wh) &&
+        match(o.id, o.customerName) &&
+        (!status || status === o.status) &&
+        range(o.events[0].time),
     )
   if (logs)
     return s.db.logs.filter(
       (m) =>
-        match(product(m.productId).name, product(m.productId).sku, m.source) &&
+        (!wh || m.warehouse === wh) &&
+        match(m.id, product(m.productId).name, product(m.productId).sku, m.source) &&
         (!status || m.type === status) &&
         range(m.time),
     )
   if (customers) return s.db.customers.filter((c) => match(c.name, c.phone, c.email))
-  return s.db.products.filter(
+  return (
+    inv && wh ? s.db.products.map((p) => ({ ...p, stock: balance(p, wh) })) : s.db.products
+  ).filter(
     (p) =>
-      match(p.name, p.sku) &&
+      (!brand || p.brand === brand) &&
+      (!group || p.group === group) &&
+      match(p.name, p.sku, p.code || '', p.spec || '') &&
       (!category || category === cats[p.category]) &&
       (!status ||
         (goods
@@ -96,9 +139,52 @@ const rows = computed(() => {
               : p.stock > p.threshold)),
   )
 })
-const list = computed(() => rows.value.slice((page.value - 1) * size.value, page.value * size.value))
+const columns = computed(() => (logs ? undefined : businessColumns(scope)))
+const rowStock = computed(() =>
+  inv ? (rows.value as Product[]).reduce((n, p) => n + p.stock, 0) : 0,
+)
+const loading = ref(false)
+async function refresh() {
+  if (loading.value || s.busy) return
+  loading.value = true
+  try {
+    const next = await snapshot()
+    if (s.busy) return
+    s.db = next
+    ElMessage.success(L('已刷新', 'Refreshed'))
+  } catch {
+    ElMessage.error(L('刷新失败，请检查本地数据', 'Refresh failed. Check local data.'))
+  } finally {
+    loading.value = false
+  }
+}
+watch(
+  () => route.query,
+  (query) => {
+    if (route.name !== scope) return
+    const next = initial()
+    size.value = [10, 20, 50].includes(Number(query.size)) ? Number(query.size) : 20
+    for (const k of Object.keys(next) as (keyof typeof next)[])
+      if (typeof query[k] === 'string') next[k] = query[k]
+    if (JSON.stringify(next) !== JSON.stringify(filter.value)) {
+      criteria.value = next
+      filter.value = { ...next }
+    }
+    page.value = Math.min(
+      Math.max(1, Math.floor(Number(query.page) || 1)),
+      Math.max(1, Math.ceil(rows.value.length / size.value)),
+    )
+  },
+)
+const list = computed(() =>
+  rows.value.slice((page.value - 1) * size.value, page.value * size.value),
+)
 page.value = Math.min(page.value, Math.max(1, Math.ceil(rows.value.length / size.value)))
-watch([page, size, filter, rows], () => {
+watch(rows, () => {
+  selected.value = []
+  page.value = Math.max(1, Math.min(page.value, Math.ceil(rows.value.length / size.value)))
+})
+watch([page, size, filter], () => {
   selected.value = []
   page.value = Math.max(1, Math.min(page.value, Math.ceil(rows.value.length / size.value)))
   if (route.name === scope)
@@ -171,7 +257,20 @@ async function excel() {
   exporting.value = true
   try {
     const { download } = await import('../export')
+    if (inv) {
+      await exportRows(
+        s,
+        scope,
+        ['SKU', T('products'), T('warehouses'), T('inventory')],
+        (records as Product[]).map((p) => ({
+          id: p.id,
+          cells: [p.sku, p.name, filter.value.wh || 'Σ', p.stock],
+        })),
+      )
+      return
+    }
     await download(records, scope)
+    await s.run(scope + '.export', records.length)
     ElMessage.success(
       L('已导出 ' + records.length + ' 条记录', 'Exported ' + records.length + ' records'),
     )
@@ -189,18 +288,61 @@ const hint = computed(() =>
       : L('商品名称 / SKU', 'Product / SKU'),
 )
 const statusTitle = computed(() => L('全部状态', 'All statuses'))
+function finishImport() {
+  importing.value = false
+  apply(true)
+}
+function shortcut() {
+  if (route.name !== scope || !route.query.new || !s.can(scope + (inv ? '.in' : '.create'))) return
+  nextTick(() =>
+    form.value?.open(
+      inv ? 'in' : 'create',
+      inv ? s.db.products[0]?.id : String(route.query.copy || ''),
+      filter.value.wh,
+    ),
+  )
+}
+onMounted(shortcut)
+watch(() => route.fullPath, shortcut)
+onDeactivated(() => {
+  detail.value = undefined
+  importing.value = false
+  preview.value = undefined
+  form.value?.dismiss()
+})
 </script>
 <template>
   <div class="title">
     <h1>
-      {{ T(scope) }} <small class="count">{{ rows.length }}</small>
+      {{ T(scope) }} <small class="count">{{ rows.length }}</small><small v-if="inv"
+        >　{{ L('库存合计', 'Units') }} {{ rowStock }}</small
+      >
     </h1>
     <div>
-      <PB v-if="selected.length" code="products.delete" type="danger" plain @click="remove(selected)"
-        >{{ T('delete') }} ({{ selected.length }})</PB
+      <PB
+        v-if="selected.length"
+        code="products.edit"
+        v-for="flag in [true, false]"
+        :key="String(flag)"
+        @click="
+          s.run(
+            'products.edit',
+            selected.map((id) => ({ id, active: flag })),
+          )
+        "
+        >{{ flag ? L('批量上架', 'Activate') : L('批量下架', 'Deactivate') }}</PB
       >
       <PB
-        v-if="orders || goods"
+        v-if="selected.length"
+        code="products.delete"
+        type="danger"
+        plain
+        @click="remove(selected)"
+        >{{ T('delete') }} ({{ selected.length }})</PB
+      >
+      <PB v-if="goods" code="products.import" @click="importing = true">{{ T('import') }}</PB>
+      <PB
+        v-if="orders || goods || inv"
         :code="scope + '.export'"
         :icon="Download"
         :disabled="!rows.length"
@@ -226,6 +368,25 @@ const statusTitle = computed(() => L('全部状态', 'All statuses'))
       >
     </div>
     <SearchForm v-model="criteria.q" :placeholder="hint" @query="apply()" @reset="apply(true)">
+      <select v-if="inv || logs || orders" aria-label="warehouse" v-model="criteria.wh">
+        <option value="">{{ L('全部仓库', 'All sites') }}</option>
+        <option v-for="w in s.db.v2!.books.warehouses" :key="w.id" :value="w.id">
+          {{ w.name }}
+        </option>
+      </select>
+      <button type="button" class="vbtn" v-if="goods" @click="advanced = !advanced">
+        {{ L('高级筛选', 'Advanced') }} {{ advanced ? '−' : '+' }}
+      </button>
+      <select v-if="goods && advanced" aria-label="group" v-model="criteria.group">
+        <option value="">{{ L('全部细分类', 'All subcategories') }}</option>
+        <option v-for="x in s.db.v2!.books.categories" :key="x.id" :value="x.id">
+          {{ x.name }}
+        </option>
+      </select>
+      <select v-if="goods && advanced" aria-label="brand" v-model="criteria.brand">
+        <option value="">{{ L('全部品牌', 'All brands') }}</option>
+        <option v-for="w in s.db.v2!.books.brands" :key="w.id" :value="w.id">{{ w.name }}</option>
+      </select>
       <select v-if="goods || inv" v-model="criteria.category" aria-label="category">
         <option value="">{{ L('全部分类', 'All categories') }}</option>
         <option v-for="k in cats" :value="k" :key="k">{{ T(k) }}</option>
@@ -243,7 +404,22 @@ const statusTitle = computed(() => L('全部状态', 'All statuses'))
         />
       </div>
     </SearchForm>
-    <DataTable :total="rows.length" v-model:page="page" v-model:size="size" @reset="apply(true)">
+    <DataTable
+      :columns="columns"
+      :rows="logs ? undefined : (rows as Entry[])"
+      :table-key="logs ? undefined : scope"
+      :selectable="goods && (s.can('products.delete') || s.can('products.edit'))"
+      v-model:selected="selected"
+      :action-width="
+        logs ? 0 : orders ? (s.can('orders.ship') ? 305 : 240) : inv ? 215 : customers ? 188 : 154
+      "
+      :loading="loading"
+      @refresh="refresh"
+      :total="rows.length"
+      v-model:page="page"
+      v-model:size="size"
+      @reset="apply(true)"
+    >
       <template #empty
         ><PB
           v-if="
@@ -257,37 +433,6 @@ const statusTitle = computed(() => L('全部状态', 'All statuses'))
         ></template
       >
       <template #head>
-        <th v-if="goods && s.can('products.delete')">
-          <input
-            type="checkbox"
-            aria-label="all"
-            :indeterminate="!!selected.length && selected.length !== list.length"
-            :checked="!!list.length && selected.length === list.length"
-            @change="selected = selected.length === list.length ? [] : list.map((p) => p.id)"
-          />
-        </th>
-        <template v-if="goods || inv"
-          ><th>{{ L('商品信息', 'Product') }}</th>
-          <th>{{ L('分类', 'Category') }}</th>
-          <th class="num" v-if="goods">{{ L('单价', 'Unit price') }}</th>
-          <th>{{ L('现有库存', 'Stock') }}</th>
-          <th>{{ L('预警阈值', 'Threshold') }}</th>
-          <th>{{ L('状态', 'Status') }}</th></template
-        >
-        <template v-if="orders"
-          ><th>{{ L('订单编号', 'Order') }}</th>
-          <th>{{ L('客户', 'Customer') }}</th>
-          <th>{{ L('商品件数', 'Units') }}</th>
-          <th class="num">{{ L('金额', 'Total') }}</th>
-          <th>{{ L('订单状态', 'Status') }}</th>
-          <th>{{ L('创建时间', 'Created') }}</th></template
-        >
-        <template v-if="customers"
-          ><th>{{ L('客户名称', 'Customer') }}</th>
-          <th>{{ L('电话', 'Phone') }}</th>
-          <th>{{ L('邮箱', 'Email') }}</th>
-          <th>{{ L('创建时间', 'Created') }}</th></template
-        >
         <template v-if="logs"
           ><th
             v-for="label in L(
@@ -299,143 +444,143 @@ const statusTitle = computed(() => L('全部状态', 'All statuses'))
             {{ label }}
           </th></template
         >
-        <th v-else>{{ L('操作', 'Actions') }}</th></template
-      >
-      <template v-if="goods || inv">
-        <tr v-for="p in list as Product[]" :key="p.id" :class="{ picked: selected.includes(p.id) }">
-          <td v-if="goods && s.can('products.delete')">
-            <input type="checkbox" v-model="selected" :value="p.id" :aria-label="p.sku" />
-          </td>
-          <td>
-            <div class="cell">
-              <Thumb :image="p.image" />
-              <div>
-                <strong>{{ p.name }}</strong><small>{{ p.sku }}</small>
-              </div>
-            </div>
-          </td>
-          <td>{{ T(cats[p.category]) }}</td>
-          <td v-if="goods" class="num">{{ money(p.priceFen) }}</td>
-          <td>
-            <b :class="{ 'stock-alert': p.stock <= p.threshold }">{{ p.stock }}</b>
-          </td>
-          <td>{{ p.threshold }}</td>
-          <td>
-            <span
-              class="pill"
-              :class="
-                goods
-                  ? p.active
-                    ? 'done'
-                    : ''
-                  : !p.stock
-                    ? 'danger'
-                    : p.stock <= p.threshold
-                      ? 'pending'
-                      : 'done'
-              "
-              >{{
-                goods
-                  ? p.active
-                    ? L('上架', 'Active')
-                    : L('下架', 'Offline')
-                  : !p.stock
-                    ? L('缺货', 'Out')
-                    : p.stock <= p.threshold
-                      ? L('库存预警', 'Low stock')
-                      : L('正常', 'Normal')
-              }}</span
-            >
-          </td>
-          <td v-if="goods">
-            <span v-if="!s.can('products.edit') && !s.can('products.delete') && !s.can('inventory')">{{
-              L('只读', 'Read only')
-            }}</span>
-            <PB code="products.edit" link type="primary" @click="form?.open('edit', p.id)">{{
-              T('edit')
-            }}</PB><PB code="products.delete" link type="danger" @click="remove([p.id])">{{
-              T('delete')
-            }}</PB
-            ><router-link
-              v-if="!s.can('products.edit') && s.can('inventory')"
-              :to="{ path: '/inventory', query: { q: p.sku } }"
-              >{{ L('查看库存', 'Stock') }}</router-link
-            >
-          </td>
-          <td v-else>
-            <PB
-              v-for="a in ['in', 'out']"
-              :key="a"
-              :code="'inventory.' + a"
-              link
-              type="primary"
-              @click="form?.open(a, p.id)"
-              >{{ T(a) }}</PB><router-link
-              v-if="s.can('logs')"
-              :to="{ path: '/inventory/logs', query: { q: p.sku } }"
-              >{{ T('logs') }}</router-link
-            ><span v-if="!s.can('logs') && !s.can('inventory.in') && !s.can('inventory.out')">{{
-              L('只读', 'Read only')
-            }}</span>
-          </td>
-        </tr></template
-      >
-      <template v-if="orders"
-        ><tr v-for="o in list as Order[]" :key="o.id">
-          <td>
-            <router-link :to="'/orders/' + o.id">{{ o.id }}</router-link><small class="inline-date">{{
-              date(o.events[0].time)
-            }}</small>
-          </td>
-          <td>{{ o.customerName }}</td>
-          <td>{{ o.lines.reduce((n, l) => n + l.qty, 0) }}</td>
-          <td class="num">{{ money(o.totalFen) }}</td>
-          <td>
-            <span :class="['pill', o.status]">{{ T(o.status) }}</span>
-          </td>
-          <td>{{ date(o.events[0].time) }}</td>
-          <td>
-            <router-link :to="'/orders/' + o.id">{{ L('详情', 'Details') }}</router-link><PB
-              v-for="a in o.status === 'pending'
-                ? ['ship', 'cancel']
-                : o.status === 'shipped'
-                  ? ['complete']
-                  : []"
-              :key="a"
-              :code="'orders.' + a"
-              type="primary"
-              link
-              @click="change(o, a)"
-              >{{ T(a) }}</PB
-            >
-          </td>
-        </tr></template
-      >
-      <template v-if="customers"
-        ><tr v-for="c in list as Customer[]" :key="c.id">
-          <td>
-            <router-link :to="'/customers/' + c.id">{{ c.name }}</router-link>
-          </td>
-          <td>{{ c.phone || '—' }}</td>
-          <td>{{ c.email || '—' }}</td>
-          <td>{{ date(c.createdAt) }}</td>
-          <td>
-            <router-link :to="'/customers/' + c.id">{{ L('详情', 'Details') }}</router-link><PB
-              code="customers.edit"
-              link
-              type="primary"
-              @click="form?.open('edit', c.id)"
-              >{{ T('edit') }}</PB
-            ><PB code="customers.delete" link type="danger" @click="remove([c.id])">{{
-              T('delete')
-            }}</PB>
-          </td>
-        </tr></template
-      >
+      </template>
+      <template #cell="{ row, column, value }">
+        <div v-if="column.key === 'product' && 'sku' in row" class="cell">
+          <button @click="detail = product(row.id)"><Thumb :image="row.image" /></button>
+          <div>
+            <button style="font-weight: 600; text-align: left" @click="detail = product(row.id)">
+              {{ row.name }}</button><small>{{ row.sku }}</small>
+          </div>
+        </div>
+        <b
+          v-else-if="column.key === 'stock' && 'stock' in row"
+          :class="{ 'stock-alert': row.stock <= row.threshold }"
+          >{{ row.stock }}</b
+        >
+        <span
+          v-else-if="column.key === 'state' && 'stock' in row"
+          class="pill"
+          :class="
+            goods
+              ? row.active
+                ? 'done'
+                : ''
+              : !row.stock
+                ? 'danger'
+                : row.stock <= row.threshold
+                  ? 'pending'
+                  : 'done'
+          "
+        >
+          {{
+            goods
+              ? row.active
+                ? L('上架', 'Active')
+                : L('下架', 'Offline')
+              : !row.stock
+                ? L('缺货', 'Out')
+                : row.stock <= row.threshold
+                  ? L('库存预警', 'Low stock')
+                  : L('正常', 'Normal')
+          }}
+        </span>
+        <router-link
+          v-else-if="column.key === 'order' || column.key === 'customer'"
+          :to="'/' + scope + '/' + row.id"
+          >{{ value }}</router-link
+        >
+        <span
+          v-else-if="column.key === 'status' && 'status' in row"
+          :class="['pill', row.status]"
+          >{{ T(row.status) }}</span
+        >
+        <template v-else>{{ value }}</template>
+      </template>
+      <template #actions="{ row }">
+        <template v-if="goods">
+          <PB code="products.edit" link type="primary" @click="form?.open('edit', row.id)">{{
+            T('edit')
+          }}</PB>
+          <PB code="products.delete" link type="danger" @click="remove([row.id])">{{
+            T('delete')
+          }}</PB>
+          <router-link
+            v-if="!s.can('products.edit') && s.can('inventory') && 'sku' in row"
+            :to="{ path: '/inventory', query: { q: row.sku } }"
+            >{{ L('查看库存', 'Stock') }}</router-link
+          >
+          <span
+            v-if="!s.can('products.edit') && !s.can('inventory') && !s.can('products.delete')"
+            >{{ L('只读', 'Read only') }}</span
+          >
+        </template>
+        <template v-if="inv && 'sku' in row">
+          <PB
+            v-for="a in ['in', 'out']"
+            :key="a"
+            :code="'inventory.' + a"
+            link
+            type="primary"
+            @click="form?.open(a, row.id, filter.wh)"
+            >{{ T(a) }}</PB
+          >
+          <router-link
+            v-if="s.can('purchase.create') && row.stock <= row.threshold"
+            :to="{ path: '/purchase', query: { new: 1, sku: row.id, wh: filter.wh || 'SZ' } }"
+            >{{ L('采购', 'Buy') }}</router-link
+          >
+          <router-link
+            v-if="s.can('logs')"
+            :to="{ path: '/inventory/logs', query: { q: row.sku, wh: filter.wh } }"
+            >{{ T('logs') }}</router-link
+          >
+          <span v-if="!s.can('logs') && !s.can('inventory.in') && !s.can('inventory.out')">{{
+            L('只读', 'Read only')
+          }}</span>
+        </template>
+        <router-link v-if="orders || customers" :to="'/' + scope + '/' + row.id">{{
+          L('详情', 'Details')
+        }}</router-link>
+        <template v-if="orders && 'lines' in row">
+          <el-button
+            v-if="s.can('orders.print') || s.can('orders.pdf')"
+            link
+            type="primary"
+            @click="preview = row"
+            >{{ L('打印预览', 'Preview') }}</el-button
+          >
+          <PB
+            v-for="a in row.status === 'pending'
+              ? ['ship', 'cancel']
+              : row.status === 'shipped'
+                ? ['complete']
+                : []"
+            :key="a"
+            :code="'orders.' + a"
+            type="primary"
+            link
+            @click="change(row, a)"
+            >{{ T(a) }}</PB
+          >
+        </template>
+        <template v-if="customers">
+          <PB code="customers.edit" link type="primary" @click="form?.open('edit', row.id)">{{
+            T('edit')
+          }}</PB>
+          <PB code="customers.delete" link type="danger" @click="remove([row.id])">{{
+            T('delete')
+          }}</PB>
+        </template>
+      </template>
       <template v-if="logs"
         ><tr v-for="m in list as Movement[]" :key="m.id">
           <td>
-            {{ product(m.productId).name }}<small>{{ product(m.productId).sku }}</small>
+            {{ m.name || product(m.productId).name
+            }}<small
+              >{{ m.sku || product(m.productId).sku }} · {{ m.warehouse }} ·
+              {{ m.id.slice(0, 8) }}</small
+            >
           </td>
           <td>{{ T(m.type) }}</td>
           <td>{{ m.before }}</td>
@@ -453,5 +598,15 @@ const statusTitle = computed(() => L('全部状态', 'All statuses'))
       >
     </DataTable>
   </section>
-  <BusinessForm :scope="scope" ref="form" @saved="page = 1" />
+  <OrderPreview v-if="preview" :order="preview" @close="preview = undefined" />
+  <ImportDialog
+    v-if="importing && s.can('products.import')"
+    @close="importing = false"
+    @done="finishImport"
+  />
+  <ProductInfo v-if="detail" :product="detail" @close="detail = undefined" /><BusinessForm
+    :scope="scope"
+    ref="form"
+    @saved="page = 1"
+  />
 </template>

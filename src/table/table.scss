@@ -1,0 +1,262 @@
+.tablebar8,
+.tools-table,
+.choice8,
+.options8 {
+  display: flex;
+  align-items: center;
+}
+.tablebar8 {
+  justify-content: space-between;
+  margin: 0 0 10px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  font-size: 15px;
+  font-weight: 650;
+  small {
+    display: inline;
+    margin-left: 8px;
+    font-size: 13px;
+  }
+}
+.business:has(.tablebar8) .filters {
+  margin-bottom: 12px;
+}
+.tools-table {
+  gap: 4px;
+  color: var(--sub);
+  .icon {
+    font-size: 17px;
+  }
+}
+.el-popper.column-panel {
+  padding: 16px 18px;
+  border-radius: 12px;
+  max-width: 94vw;
+  max-height: 68dvh;
+  overflow: auto;
+  h2 {
+    margin-bottom: 6px;
+  }
+  small {
+    margin-top: 10px;
+    line-height: 1.55;
+  }
+}
+.choice8 {
+  gap: 6px;
+  border-bottom: 1px solid var(--line);
+  min-height: 48px;
+  color: var(--ink);
+  > span {
+    cursor: grab;
+    padding: 5px;
+    color: var(--sub);
+    .el-icon {
+      pointer-events: none;
+    }
+  }
+  label {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    flex: 1;
+  }
+  input {
+    accent-color: var(--accent);
+    height: 15px;
+    width: 15px;
+  }
+  button {
+    padding: 4px;
+  }
+  button:disabled,
+  select:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+  select {
+    height: 30px;
+    font-size: 12px;
+    padding-inline: 6px;
+  }
+}
+.drag8 {
+  opacity: 0.5;
+}
+.target8 {
+  box-shadow: inset 0 2px var(--accent);
+}
+.options8 {
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+  button:last-child {
+    margin-left: auto;
+  }
+}
+.chosen8 {
+  background: var(--tint);
+  color: var(--accent);
+}
+.business .data.grid8 {
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+  :is(th, td) {
+    padding: 4px 10px;
+    height: var(--row8, 52px);
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: left;
+    position: static;
+    background: var(--card);
+  }
+  th,
+  th:last-child {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    font-size: 13px;
+    line-height: 1.35;
+    height: var(--head8, 40px);
+    background: var(--bg);
+    button {
+      font-weight: 600;
+      text-align: inherit;
+    }
+    span {
+      opacity: 0.65;
+    }
+    button:disabled {
+      cursor: default;
+    }
+  }
+  th[aria-sort='ascending'],
+  th[aria-sort='descending'] {
+    color: var(--accent);
+  }
+  .numeric,
+  :is(th, td):last-child {
+    text-align: right;
+  }
+  .lock8 {
+    position: sticky;
+    z-index: 2;
+    box-shadow:
+      0 1px var(--line),
+      1px 0 var(--line),
+      -1px 0 var(--line);
+  }
+  th.lock8 {
+    z-index: 4;
+  }
+  tr:hover td,
+  .picked td {
+    background: var(--tint);
+  }
+  .cell > div {
+    min-width: 0;
+  }
+  .cell strong {
+    font-weight: 550;
+  }
+  .sizer8 {
+    position: absolute;
+    width: 10px;
+    right: -1px;
+    top: 0;
+    bottom: 0;
+    cursor: col-resize;
+    touch-action: none;
+  }
+  .sizer8::after {
+    content: '';
+    position: absolute;
+    top: 28%;
+    bottom: 28%;
+    right: 3px;
+    width: 1px;
+    background: var(--line);
+  }
+  .sizer8:hover::after {
+    background: var(--accent);
+    width: 3px;
+  }
+  td:last-child > * + * {
+    margin-left: 10px;
+  }
+  td:last-child .el-button {
+    min-height: 28px;
+  }
+  &.compact {
+    --row8: 38px;
+    --head8: 33px;
+    td,
+    th {
+      padding: 1px 7px;
+      font-size: 13px;
+    }
+    .thumb {
+      width: 29px;
+      height: 29px;
+    }
+    .cell small {
+      display: inline;
+      margin-left: 7px;
+    }
+  }
+  &.roomy {
+    --row8: 68px;
+    --head8: 49px;
+    td,
+    th {
+      padding: 8px 14px;
+    }
+  }
+}
+.guide8 {
+  position: fixed;
+  z-index: 2010;
+  inset-block: 0;
+  width: 2px;
+  background: var(--accent);
+  pointer-events: none;
+}
+.scroll[aria-busy='true'] {
+  opacity: 0.56;
+  pointer-events: none;
+}
+.panel.business:has(.expanded8) {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  border-radius: 0;
+  padding: 24px;
+  .scroll:not(.pager) {
+    max-height: none;
+    flex: 1;
+  }
+}
+body:has(.expanded8) {
+  overflow: hidden;
+}
+@media (max-height: 790px) {
+  .tablebar8 {
+    margin-bottom: 6px;
+    padding-top: 4px;
+  }
+  .business .data.grid8.normal {
+    --row8: 46px;
+    --head8: 36px;
+  }
+}
+@media (max-width: 1023px) {
+  .business .data.grid8 td:last-child .el-button {
+    min-height: 44px;
+  }
+  .tablebar8 {
+    flex-wrap: wrap;
+  }
+}

@@ -1,33 +1,10 @@
-import { valid } from './mock/validate'
 import axios from 'axios'
-import { seed } from './mock/seed'
 import type { DB } from './domain/model'
-import { mutate } from './domain/commands'
-export const dbKey = 'nova.db.v1'
-function read(): DB {
-  const raw = localStorage.getItem(dbKey)
-  if (raw === null) {
-    const db = seed()
-    save(db)
-    return db
-  }
-  const db: DB = JSON.parse(raw)
-  if (!valid(db)) throw Error('invalid')
-  return db
-}
-function save(db: DB) {
-  if (!valid(db)) throw Error('invalid')
-  try {
-    localStorage.setItem(dbKey, JSON.stringify(db))
-  } catch {
-    throw Error('saveError')
-  }
-}
-export function allowed(db: DB, id: string, key: string) {
-  const u = db.users.find((u) => u.id === id && u.active)
-  const role = db.roles.find((r) => r.id === u?.roleId)
-  return !!role && (role.id === 'admin' || key === 'settings' || role.permissions.includes(key))
-}
+import { read, save, fresh } from './v2/storage'
+import { allowed } from './v2/access'
+import { perform } from './v2/commands'
+export { allowed }
+export { dbKey } from './v2/storage'
 const client = axios.create({
   baseURL: '/api',
   timeout: 8000,
@@ -35,12 +12,15 @@ const client = axios.create({
     await new Promise((resolve) => setTimeout(resolve, 100))
     const action = config.url!,
       { actor, payload } = config.data ? JSON.parse(config.data) : {}
-    let data = action === 'recover' ? seed() : read()
+    let data =
+      action === 'recover'
+        ? fresh()
+        : read(localStorage, (d) => config.method !== 'post' || allowed(d, actor, action))
     if (config.method === 'post') {
       if (action !== 'recover') {
         if (!allowed(data, actor, action)) throw Error('forbidden')
-        if (action === 'settings.reset') data = seed()
-        else mutate(data, action, payload, actor)
+        if (action === 'settings.reset') data = fresh()
+        else perform(data, action, payload, actor)
       }
       save(data)
     }

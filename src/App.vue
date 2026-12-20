@@ -4,6 +4,10 @@ import zh from 'element-plus/es/locale/lang/zh-cn'
 import en from 'element-plus/es/locale/lang/en'
 import {
   Grid,
+  FullScreen,
+  ShoppingCart,
+  Histogram,
+  OfficeBuilding,
   Goods,
   Box,
   Document,
@@ -27,7 +31,17 @@ import { available } from './router'
 import { confirmDiscard } from './unsaved'
 import Login from './views/Login.vue'
 import Appearance from './components/Appearance.vue'
+import Workspace from './v2/Workspace.vue'
+import './v2/ui.scss'
 const icons = {
+  home: Grid,
+  purchase: ShoppingCart,
+  approval: Lock,
+  transfer: Box,
+  counting: Box,
+  suppliers: OfficeBuilding,
+  salesReport: Histogram,
+  inbox: Bell,
   dashboard: Grid,
   products: Goods,
   inventory: Box,
@@ -42,15 +56,46 @@ const s = useApp(),
   route = useRoute(),
   router = useRouter()
 const current = computed(() => (route.meta.page || route.name) as Page)
+import { sections } from './v2/sections'
+const config = (p: Page) => s.db.v2?.books.navigation.find((x) => x.id === p)
+const label = (p: Page) => (s.lang === 'zh' ? config(p)?.name : config(p)?.en) || T(p)
 const groups = computed(() =>
-  [
-    ['dashboard'],
-    ['products', 'inventory', 'logs', 'orders', 'customers'],
-    ['users', 'roles', 'settings'],
-  ].map((g) =>
-    available.filter((p) => g.includes(p) && s.can(p) && (p !== 'logs' || !s.can('inventory'))),
+  sections.map((g) =>
+    available
+      .filter((p) => g[2].split(' ').includes(p) && s.can(p) && config(p)?.active !== false)
+      .sort((a, b) => (config(a)?.sort || 0) - (config(b)?.sort || 0)),
   ),
 )
+const closed = ref<number[]>([])
+function toggle(i: number) {
+  closed.value = closed.value.includes(i)
+    ? closed.value.filter((x) => x !== i)
+    : [...closed.value, i]
+  try {
+    localStorage.setItem('nova.menu.' + s.actor, JSON.stringify(closed.value))
+  } catch {}
+}
+watch(
+  () => s.actor,
+  () => {
+    closed.value = []
+    try {
+      const x = JSON.parse(localStorage.getItem('nova.menu.' + s.actor) || '[]')
+      if (Array.isArray(x)) closed.value = x
+    } catch {}
+  },
+  { immediate: true },
+)
+watch(current, (p) => {
+  const i = groups.value.findIndex((g) => g.includes(p))
+  if (closed.value.includes(i)) toggle(i)
+})
+const unread = computed(() => s.db.v2?.messages.filter((m) => !m.read) || [])
+const cursor = ref(0)
+function fullscreen() {
+  if (document.fullscreenElement) document.exitFullscreen()
+  else document.documentElement.requestFullscreen()
+}
 const drawer = ref(false),
   search = ref(false),
   q = ref(''),
@@ -63,7 +108,9 @@ const pending = computed(() =>
   s.can('orders') ? s.db.orders.filter((o) => o.status === 'pending').length : 0,
 )
 const results = computed(() => {
-  const hits = available.filter((p) => s.can(p)).map((p) => ({ text: T(p), url: paths[p] }))
+  const hits = available
+    .filter((p) => s.can(p) && config(p)?.active !== false)
+    .map((p) => ({ text: label(p), url: paths[p] }))
   if (q.value) {
     if (s.can('products'))
       hits.push(
@@ -72,6 +119,15 @@ const results = computed(() => {
           url: '/products?q=' + encodeURIComponent(p.sku),
         })),
       )
+    if (s.can('suppliers'))
+      for (const x of s.db.v2!.books.suppliers)
+        hits.push({
+          text: x.code + ' ' + x.name,
+          url: '/suppliers?q=' + encodeURIComponent(x.code),
+        })
+    if (s.can('purchase'))
+      for (const d of s.db.v2!.docs.filter((d) => d.kind === 'purchase'))
+        hits.push({ text: d.id + ' ' + d.partner, url: '/purchase?id=' + d.id })
     if (s.can('customers'))
       hits.push(...s.db.customers.map((c) => ({ text: c.name, url: '/customers/' + c.id })))
     if (s.can('orders'))
@@ -81,6 +137,7 @@ const results = computed(() => {
   }
   return hits.filter((h) => h.text.toLowerCase().includes(q.value.trim().toLowerCase())).slice(0, 8)
 })
+watch(q, () => (cursor.value = 0))
 function go(url: string) {
   drawer.value = search.value = false
   router.push(url)
@@ -130,20 +187,34 @@ watch(
         <div class="brand">
           <img src="/nova.svg" alt="Nova" /><span>Nova <b>ERP</b></span>
         </div>
-        <nav v-for="(group, i) in groups" :key="i" v-show="group.length">
-          <small v-if="i">{{ i === 1 ? L('业务管理', 'Operations') : L('系统管理', 'System') }}</small>
-          <button
-            v-for="p in group"
-            :key="p"
-            :title="T(p)"
-            :class="{ selected: current === p || (current === 'logs' && p === 'inventory') }"
-            @click="go(paths[p])"
-          >
-            <el-icon><component :is="icons[p]" /></el-icon><span>{{ T(p) }}</span>
-          </button>
-        </nav>
+        <div class="rail">
+          <nav v-for="(group, i) in groups" :key="i" v-show="group.length">
+            <button
+              class="groupV"
+              v-if="i && !collapsed"
+              :class="{ here: group.includes(current) }"
+              @click="toggle(i)"
+            >
+              <span>{{ L(sections[i][0], sections[i][1]) }}</span
+              >{{ closed.includes(i) ? '+' : '−' }}
+            </button>
+            <button
+              v-for="p in group"
+              v-show="collapsed || !closed.includes(i)"
+              :key="p"
+              :title="label(p)"
+              :class="{ selected: current === p }"
+              @click="go(paths[p])"
+            >
+              <el-icon
+                ><component
+                  :is="icons[(config(p)?.icon || p) as keyof typeof icons] || Document" /></el-icon
+              ><span>{{ label(p) }}</span>
+            </button>
+          </nav>
+        </div>
         <div class="foot">
-          <i /> <span>{{ L('演示环境', 'Demo mode') }} · v1.0</span>
+          <i /> <span>{{ L('演示环境', 'Demo mode') }} · v2.0</span>
         </div>
       </aside>
       <div class="workspace">
@@ -154,23 +225,47 @@ watch(
             @click="width < 1024 ? (drawer = !drawer) : (s.compact = !s.compact)"
           >
             <el-icon><component :is="collapsed ? Expand : Fold" /></el-icon></button
-          ><span class="crumb">{{ L('工作台', 'Workspace') }}　/　</span
-          ><strong>{{ T(current || '404') }}</strong>
+          ><button class="crumb" @click="go('/home')">{{ L('工作台', 'Workspace') }}　/　</button
+          ><strong>{{ current ? label(current) : '404' }}</strong>
           <button class="find" @click="search = true">
-            <el-icon><Search /></el-icon><span>{{ L('全局搜索', 'Search') }}　</span><kbd>Ctrl K</kbd>
+            <el-icon><Search /></el-icon><span>{{ L('全局搜索', 'Search') }}　</span
+            ><kbd>Ctrl K</kbd>
           </button>
-          <Appearance />
+          <button class="icon" @click="fullscreen" :title="L('全屏', 'Fullscreen')">
+            <el-icon><FullScreen /></el-icon></button
+          ><Appearance />
           <el-popover trigger="click" :width="240"
             ><template #reference
               ><button class="icon" :aria-label="L('通知', 'Alerts')">
-                <el-icon><Bell /></el-icon><i v-if="pending + low" class="dot" /></button
+                <el-icon><Bell /></el-icon
+                ><sup v-if="unread.length" class="numV">{{ Math.min(99, unread.length) }}</sup
+                ><i v-else-if="pending + low" class="dot" /></button
             ></template>
+            <template v-if="s.can('inbox')"
+              ><button
+                class="hit"
+                v-for="m in unread.slice(0, 3)"
+                :key="m.id"
+                @click="go('/inbox?id=' + m.id)"
+              >
+                {{ T(m.type) }} · {{ m.source.slice(0, 14) }}</button
+              ><button class="hit" @click="go('/inbox')">{{ T('inbox') }} →</button
+              ><button
+                class="hit"
+                v-if="unread.length && s.can('inbox.read')"
+                @click="s.run('inbox.read', '')"
+              >
+                {{ L('全部已读', 'Read all') }}
+              </button></template
+            >
             <button class="hit" v-if="low" @click="go('/inventory?status=low')">
               {{ L('库存预警', 'Low stock') }} · {{ low }}
             </button>
             <button class="hit" v-if="pending" @click="go('/orders?status=pending')">
               {{ T('pending') }} · {{ pending }}</button
-            ><span v-if="!low && !pending">{{ L('暂无通知', 'No alerts') }}</span></el-popover
+            ><span v-if="!low && !pending && !unread.length">{{
+              L('暂无通知', 'No alerts')
+            }}</span></el-popover
           >
           <el-dropdown trigger="click"
             ><button class="profile">
@@ -193,9 +288,15 @@ watch(
                   @click="confirmDiscard() && s.login(u.id)"
                   >{{ u.name }} ·
                   {{
-                    ['admin', 'sales', 'warehouse'].includes(u.roleId)
-                      ? T(u.roleId)
-                      : s.db.roles.find((r) => r.id === u.roleId)?.name
+                    u.id.startsWith('staff')
+                      ? false
+                      : ['admin', 'sales', 'warehouse', 'buyer', 'chief', 'observer'].includes(
+                            u.roleId,
+                          )
+                        ? T(u.roleId)
+                        : u.id.startsWith('staff')
+                          ? u.id
+                          : s.db.roles.find((r) => r.id === u.roleId)?.name
                   }}</el-dropdown-item
                 >
                 <el-dropdown-item divided v-if="s.can('settings')" @click="go('/settings')">{{
@@ -209,16 +310,19 @@ watch(
             ></el-dropdown
           >
         </header>
-        <main :class="'view-' + current"><router-view :key="s.actor + route.fullPath" /></main>
+        <Workspace :key="s.actor + JSON.stringify(s.role)" />
       </div>
       <el-dialog v-model="search" :title="L('全局搜索', 'Search')" width="520" @closed="q = ''"
         ><el-input
           autofocus
           v-model="q"
           :prefix-icon="Search"
-          @keyup.enter="results[0] && go(results[0].url)" /><button
+          @keydown.down.prevent="cursor = (cursor + 1) % Math.max(1, results.length)"
+          @keydown.up.prevent="cursor = (cursor + results.length - 1) % Math.max(1, results.length)"
+          @keyup.enter="results[cursor] && go(results[cursor].url)" /><button
           class="hit"
-          v-for="h in results"
+          v-for="(h, i) in results"
+          :class="{ chosen: i === cursor }"
           :key="h.url"
           @click="go(h.url)"
         >
