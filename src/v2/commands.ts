@@ -1,3 +1,4 @@
+import { businessError } from '../errors'
 import { check, mutate } from '../domain/commands'
 import { type DB, type User, localId } from '../domain/model'
 import { flow, number, type Request } from './flow'
@@ -62,7 +63,7 @@ function master(db: DB, b: Book, op: string, r: RecordRow) {
     if (b === 'departments' || b === 'jobs')
       check(!db.users.some((u) => (b === 'jobs' ? u.job : u.dept) === id), 'blocked')
     if (b === 'dictionary' && rows.some((x) => x.id === r.parent && x.id === id))
-      throw Error('blocked')
+      throw businessError('blocked')
     if (b === 'categories' || b === 'departments' || b === 'dictionary')
       check(!rows.some((i) => i.parent === id), 'blocked')
     if (op === 'delete') {
@@ -158,10 +159,12 @@ export function perform(
     master(db, scope as Book, op, row)
     source = row.code
   } else if (action === 'inbox.read') {
-    const ids = project(db, actor)
-      .v2!.messages.filter((x) => !payload || x.id === payload)
-      .map((x) => x.id)
-    for (const m of v.messages) if (ids.includes(m.id)) m.read = true
+    const ids = new Set(
+      project(db, actor)
+        .v2!.messages.filter((x) => !payload || x.id === payload)
+        .map((x) => x.id),
+    )
+    for (const m of v.messages) if (ids.has(m.id)) m.read = true
     return
   } else if (
     action === 'customers.edit' &&
@@ -286,7 +289,11 @@ export function perform(
   for (const l of db.logs) {
     if (l.id === head) break
     const p = db.products.find((x) => x.id === l.productId)!
-    if (l.before > p.threshold && l.after <= p.threshold)
+    if (
+      !['transferIn', 'transferOut'].includes(l.type) &&
+      p.stock - l.delta > p.threshold &&
+      p.stock <= p.threshold
+    )
       notify(db, 'inventory', 'low', p.sku, l.warehouse!, () => true, time)
   }
   audit(db, actor, record, source, summary, time)

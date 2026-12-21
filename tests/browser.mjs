@@ -1,7 +1,7 @@
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
-const output = process.env.SCREENSHOT_DIR || 'screenshots'
+const output = process.env.SCREENSHOT_DIR || '.temp/v21-browser'
 const browser = await chromium.launch({
   channel: process.env.CHANNEL || 'chrome',
 })
@@ -34,11 +34,11 @@ const at = (s) => p.locator(s),
 mkdirSync(output, { recursive: true })
 try {
   await p.goto(base)
-  await tx('一键体验演示账号').waitFor({ timeout: 30000 })
+  await tx('一键进入管理员工作台').waitFor({ timeout: 30000 })
   await shot('01-login')
   await click('登录')
-  await tx('请填写正确的演示账号和密码').waitFor()
-  await click('一键体验演示账号')
+  await tx('用户名或密码错误，请重新输入').waitFor()
+  await click('一键进入管理员工作台')
   await at('canvas').first().waitFor({ timeout: 15000 })
   await at('nav').getByText('数据概览',{exact:true}).click()
   await at('.dash').waitFor()
@@ -60,8 +60,8 @@ try {
   }
   await at('.profile').click()
   await click('退出登录')
-  await tx('一键体验演示账号').waitFor()
-  await click('一键体验演示账号')
+  await tx('一键进入管理员工作台').waitFor()
+  await click('一键进入管理员工作台')
   const db = () => p.evaluate(() => JSON.parse(localStorage.getItem('nova.db.v1')))
   const nav = async (name) => {
     await at('nav').getByText(name, { exact: true }).click()
@@ -220,9 +220,9 @@ try {
   await p.reload()
   await at('.profile').filter({ hasText: '测试员' }).waitFor()
   assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem('nova.prefs.v1')).brand), 1)
-  await click('恢复演示数据')
+  await click('重置体验数据')
   await confirm()
-  await tx('一键体验演示账号').waitFor()
+  await tx('一键进入管理员工作台').waitFor()
   assert.equal((await db()).products.length, 150)
   assert.equal((await db()).users.length, 21)
   assert.deepEqual((await db()).users.slice(0,3).map(u=>u.id),['admin','sales','warehouse'])

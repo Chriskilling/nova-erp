@@ -38,7 +38,7 @@ export async function scenario(run, width = 1440, height = 900) {
   const db = () => p.evaluate(() => JSON.parse(localStorage.getItem('nova.db.v1')))
   try {
     await p.goto(base)
-    await click('一键体验演示账号')
+    await click('一键进入管理员工作台')
     await at('canvas').first().waitFor()
     await run({ p, at, txt, click, wait, shot, go, db })
     assert.deepEqual(errors, [])

@@ -38,7 +38,7 @@ watch(
 watch([q, segment], () => (page.value = 1))
 watch(
   filtered,
-  (rows) => (page.value = Math.min(page.value, Math.ceil(rows.length / size.value) || 1)),
+  () => (page.value=1),
 )
 const columns = computed(() =>
   props.labels.map((label, i) => ({
@@ -71,7 +71,7 @@ function reset() {
   <section class="panel">
     <div class="vbar">
       <input
-        type="search"
+        type="search" @keydown.enter.prevent="page=1" :aria-label="L('搜索','Search')"
         v-model="q"
         :placeholder="L('搜索单号、名称等', 'Search records')"
       /><select v-if="groups.length" v-model="segment">

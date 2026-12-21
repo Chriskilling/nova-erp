@@ -33,6 +33,11 @@ import Login from './views/Login.vue'
 import Appearance from './components/Appearance.vue'
 import Workspace from './v2/Workspace.vue'
 import './v2/ui.scss'
+import { defineAsyncComponent } from 'vue'
+import { version, position } from './auth'
+const About = defineAsyncComponent(() => import('./components/About.vue')),
+  DataManagement = defineAsyncComponent(() => import('./components/DataManagement.vue')),
+  about = ref(false)
 const icons = {
   home: Grid,
   purchase: ShoppingCart,
@@ -166,19 +171,16 @@ onUnmounted(() => {
 watch(
   () => s.actor,
   () => {
-    drawer.value = search.value = false
+    drawer.value = search.value = about.value = false
+    q.value = ''
   },
 )
 </script>
 <template>
   <el-config-provider :locale="s.lang === 'zh' ? zh : en">
-    <div class="panel" v-if="s.failed">
+    <div class="panel recovery" v-if="s.failed">
       <h2>{{ L('无法读取本地数据，请检查存储。', 'Cannot read local data. Check storage.') }}</h2>
-      <el-button @click="s.load">{{ L('重试', 'Retry') }}</el-button><el-button
-        type="danger"
-        @click="s.reset"
-        >{{ T('reset') }}</el-button
-      >
+      <DataManagement />
     </div>
     <Login v-else-if="!s.user" />
     <div v-else class="shell" :class="{ collapsed, drawer }">
@@ -195,8 +197,9 @@ watch(
               :class="{ here: group.includes(current) }"
               @click="toggle(i)"
             >
-              <span>{{ L(sections[i][0], sections[i][1]) }}</span
-              >{{ closed.includes(i) ? '+' : '−' }}
+              <span>{{ L(sections[i][0], sections[i][1]) }}</span>{{
+                closed.includes(i) ? '+' : '−'
+              }}
             </button>
             <button
               v-for="p in group"
@@ -214,7 +217,7 @@ watch(
           </nav>
         </div>
         <div class="foot">
-          <i /> <span>{{ L('演示环境', 'Demo mode') }} · v2.0</span>
+          <i /> <span>Nova ERP · v{{ version }}</span>
         </div>
       </aside>
       <div class="workspace">
@@ -225,13 +228,19 @@ watch(
             @click="width < 1024 ? (drawer = !drawer) : (s.compact = !s.compact)"
           >
             <el-icon><component :is="collapsed ? Expand : Fold" /></el-icon></button
-          ><button class="crumb" @click="go('/home')">{{ L('工作台', 'Workspace') }}　/　</button
+          ><button v-if="current !== 'home'" class="crumb" @click="go('/home')">
+            {{ L('工作台', 'Workspace') }}　/　</button
           ><strong>{{ current ? label(current) : '404' }}</strong>
           <button class="find" @click="search = true">
             <el-icon><Search /></el-icon><span>{{ L('全局搜索', 'Search') }}　</span
             ><kbd>Ctrl K</kbd>
           </button>
-          <button class="icon" @click="fullscreen" :title="L('全屏', 'Fullscreen')">
+          <button
+            class="icon"
+            :aria-label="L('全屏', 'Fullscreen')"
+            @click="fullscreen"
+            :title="L('全屏', 'Fullscreen')"
+          >
             <el-icon><FullScreen /></el-icon></button
           ><Appearance />
           <el-popover trigger="click" :width="240"
@@ -267,8 +276,8 @@ watch(
               L('暂无通知', 'No alerts')
             }}</span></el-popover
           >
-          <el-dropdown trigger="click"
-            ><button class="profile">
+          <el-dropdown trigger="click" :max-height="440"
+            ><button class="profile" :aria-label="s.user.name">
               <b :class="'avatar a' + s.user.avatar">{{ s.user.name.slice(0, 1) }}</b><span
                 >{{ s.user.name
                 }}<small>{{
@@ -278,27 +287,33 @@ watch(
             </button>
             <template #dropdown
               ><el-dropdown-menu
-                ><el-dropdown-item disabled>{{
-                  L('切换身份 · 仅演示', 'Switch user · Demo only')
+                ><li style="padding: 8px 16px; color: var(--sub)">
+                  {{ s.user.name }} · {{ position(s.db, s.user) }}
+                </li>
+                <el-dropdown-item v-if="s.can('settings')" @click="go('/settings')">{{
+                  L('个人中心', 'Profile')
+                }}</el-dropdown-item>
+                <el-dropdown-item @click="about = true">{{
+                  L('关于系统', 'About')
+                }}</el-dropdown-item>
+                <el-dropdown-item disabled divided>{{
+                  L('切换用户', 'Switch user')
                 }}</el-dropdown-item>
                 <el-dropdown-item
                   v-for="u in s.db.users.filter((u) => u.active)"
                   :key="u.id"
                   :disabled="u.id === s.actor"
                   @click="confirmDiscard() && s.login(u.id)"
-                  >{{ u.name }} ·
+                >
+                  {{ u.name }} ·
                   {{
                     u.id.startsWith('staff')
-                      ? false
-                      : ['admin', 'sales', 'warehouse', 'buyer', 'chief', 'observer'].includes(
-                            u.roleId,
-                          )
-                        ? T(u.roleId)
-                        : u.id.startsWith('staff')
-                          ? u.id
-                          : s.db.roles.find((r) => r.id === u.roleId)?.name
-                  }}</el-dropdown-item
-                >
+                      ? u.username
+                      : T(u.roleId) === u.roleId
+                        ? s.db.roles.find((r) => r.id === u.roleId)?.name
+                        : T(u.roleId)
+                  }}
+                </el-dropdown-item>
                 <el-dropdown-item divided v-if="s.can('settings')" @click="go('/settings')">{{
                   T('settings')
                 }}</el-dropdown-item><el-dropdown-item
@@ -310,7 +325,9 @@ watch(
             ></el-dropdown
           >
         </header>
-        <Workspace :key="s.actor + JSON.stringify(s.role)" />
+        <About v-if="about" v-model="about" /><Workspace
+          :key="s.epoch + s.actor + JSON.stringify(s.role)"
+        />
       </div>
       <el-dialog v-model="search" :title="L('全局搜索', 'Search')" width="520" @closed="q = ''"
         ><el-input

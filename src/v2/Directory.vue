@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {queries} from '../services'
 import { ref, computed, watch, onDeactivated } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
@@ -29,7 +30,7 @@ function section(id: string) {
   return x && x[0] ? L(x[0], x[1]) : L('工作台', 'Workspace')
 }
 const v = computed(() => s.db.v2!),
-  rows = computed(() => v.value.books[b]),
+  rows = computed(() => vendor?queries.suppliers(s.db):v.value.books[b]),
   detail = ref(''),
   open = ref(false),
   entry = ref<RecordRow>(),

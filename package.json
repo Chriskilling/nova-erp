@@ -3,6 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "test:v21": "node tests/v21-windows.mjs && node tests/v21-recovery.mjs && node tests/v21-ui.mjs && node tests/subpath.mjs",
+    "shots:v21": "node tests/v21-ui.mjs --shots",
+    "benchmark": "node tests/benchmark.mjs",
     "test:v2": "vitest run tests/v2 && node tests/v2/business.mjs && node tests/v2/details.mjs && node tests/v2/visual.mjs",
     "shots:v2": "node tests/v2/visual.mjs --shots",
     "dev": "vite",

@@ -35,7 +35,7 @@ async function confirm(t) {
 }
 try {
   await p.goto(base)
-  await click('一键体验演示账号')
+  await click('一键进入管理员工作台')
   await at('canvas').first().waitFor()
   await go('products')
   await at('.filters input').first().fill('NV-1002')

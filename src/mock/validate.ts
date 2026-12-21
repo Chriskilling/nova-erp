@@ -7,7 +7,8 @@ function validTime(t: number) {
   return Number.isSafeInteger(t) && t > 0 && t < 8640000000000000
 }
 function index<T extends { id: string }>(rows: T[]) {
-  if (!Array.isArray(rows) || !rows.every((x) => x && strings(x.id))) throw Error('invalid')
+  if (!Array.isArray(rows) || !rows.every((x) => x && strings(x.id) && !!x.id))
+    throw Error('invalid')
   const ids = new Set(rows.map((x) => x.id))
   if (ids.size !== rows.length) throw Error('duplicate')
   return ids
@@ -78,9 +79,16 @@ export function valid(db: DB) {
     db.roles.every(
       (r) => strings(r.name) && Array.isArray(r.permissions) && strings(...r.permissions),
     ) &&
-    db.users.every((u) => strings(u.name) && roles.has(u.roleId)) &&
+    db.users.every(
+      (u) =>
+        typeof u.active === 'boolean' &&
+        Number.isInteger(u.avatar) &&
+        strings(u.name) &&
+        roles.has(u.roleId),
+    ) &&
     db.products.every(
       (p) =>
+        typeof p.active === 'boolean' &&
         strings(p.name, p.sku) &&
         [0, 1, 2, 3, 4].includes(p.category) &&
         Number.isSafeInteger(p.priceFen) &&
@@ -114,6 +122,7 @@ export function valid(db: DB) {
         Number.isSafeInteger(o.totalFen) &&
         o.lines.every(
           (l) =>
+            strings(l.name, l.sku) &&
             products.has(l.productId) &&
             Number.isSafeInteger(l.qty) &&
             l.qty > 0 &&

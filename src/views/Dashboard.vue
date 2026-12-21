@@ -4,6 +4,9 @@ import { Wallet, Box, Tickets, User, ArrowRight, Warning } from '@element-plus/i
 import { stats, date, day, money, today } from '../domain/model'
 import { L, T, cats } from '../locales'
 import { useApp } from '../store'
+import Trend from '../v2/Trend.vue'
+import { balance } from '../domain/commands'
+import { total } from '../v2/flow'
 import Thumb from '../components/Thumb.vue'
 import Chart from '../components/Chart.vue'
 const s = useApp(),
@@ -66,7 +69,8 @@ const cards = computed(() => [
     note: L('当前客户总数', 'Current total'),
     summary: s.can('orders')
       ? L('期间下单 ', 'Ordered ') +
-        new Set(d.value.recent.filter((o) => o.status !== 'cancelled').map((o) => o.customerId)).size
+        new Set(d.value.recent.filter((o) => o.status !== 'cancelled').map((o) => o.customerId))
+          .size
       : '',
   },
 ])
@@ -128,6 +132,20 @@ const pie = computed(() => ({
     },
   ],
 }))
+const inbound = computed(() => {
+  const values = Array<number>(days.value).fill(0)
+  for (const g of s.db.v2!.receipts) {
+    const i = Math.floor((g.time - d.value.start) / day)
+    if (i >= 0 && i < values.length) values[i] += total(g.lines) / 100
+  }
+  return values
+})
+const sites = computed(() =>
+  s.db.v2!.books.warehouses.map((w) => ({
+    ...w,
+    units: s.db.products.reduce((n, p) => n + balance(p, w.id), 0),
+  })),
+)
 </script>
 <template>
   <div class="title">
@@ -143,8 +161,8 @@ const pie = computed(() => ({
     class="panel"
     :description="
       L(
-        '当前角色暂无可查看的经营指标，请切换演示身份',
-        'No metrics available for this role. Switch demo users.',
+        '当前角色暂无可查看的经营指标，请切换用户',
+        'No metrics available for this role. Switch users.',
       )
     "
     ><router-link to="/settings">{{ T('settings') }}</router-link></el-empty
@@ -158,7 +176,10 @@ const pie = computed(() => ({
             >{{ c.note
             }}<span v-if="c.comparison" :class="c.comparison.startsWith('-') ? 'down' : 'up'"
               >{{ L('环比', 'vs prior') }} {{ c.comparison }}</span
-            ><span v-else-if="c.summary">{{ c.summary }}</span></small
+            ><span v-else-if="c.summary">{{ c.summary }}</span
+            ><span v-else-if="c.key === 'orders'">{{
+              L('暂无对比数据', 'No prior data')
+            }}</span></small
           >
         </div>
         <el-icon :style="{ color: colors[i] }"><component :is="c.icon" /></el-icon></section
@@ -177,7 +198,8 @@ const pie = computed(() => ({
       <div class="mix" v-if="d.total">
         <div class="ring">
           <Chart :option="pie" /><b
-            >{{ d.parts.filter((v) => v > 0).length }}<small>{{ L('商品分类', 'Categories') }}</small></b
+            >{{ d.parts.filter((v) => v > 0).length
+            }}<small>{{ L('商品分类', 'Categories') }}</small></b
           >
         </div>
         <div>
@@ -270,4 +292,29 @@ const pie = computed(() => ({
     </component>
     <el-empty v-if="!d.top.length" />
   </section>
+  <div class="vgrid">
+    <section class="panel" v-if="s.can('inventory')">
+      <h2>{{ L('分仓库存', 'Stock by warehouse') }}</h2>
+      <router-link
+        class="vline"
+        v-for="w in sites"
+        :key="w.id"
+        :to="{ path: '/inventory', query: { wh: w.id } }"
+        >{{ w.name }}<b>{{ w.units.toLocaleString() }}</b></router-link
+      >
+    </section>
+    <section class="panel" v-if="s.can('purchase')">
+      <h2>
+        {{ L('采购入库趋势', 'Purchase receipts') }}
+        <small>{{ date(d.start).slice(0, 10) }} — {{ date(asOf).slice(0, 10) }}</small>
+      </h2>
+      <Trend
+        currency
+        v-if="inbound.some(Boolean)"
+        :series="[inbound]"
+        :names="[T('receipts')]"
+        :days="inbound.map((_, i) => date(d.start + i * day).slice(5, 10))"
+      /><el-empty v-else />
+    </section>
+  </div>
 </template>

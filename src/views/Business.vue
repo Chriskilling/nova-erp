@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import ProductInfo from '../v2/ProductInfo.vue'
-import { balance } from '../domain/commands'
+import { businessRows, initial } from '../services'
+import { day, today } from '../domain/model'
 import { exportRows } from '../v2/grid'
 import { onMounted, onDeactivated, nextTick, computed, ref, watch, defineAsyncComponent } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
@@ -39,16 +40,6 @@ const inv = scope === 'inventory',
   customers = scope === 'customers'
 const detail = ref<Product>(),
   advanced = ref(false)
-const initial = () => ({
-  wh: '',
-  brand: '',
-  group: '',
-  q: '',
-  status: '',
-  category: '',
-  from: '',
-  to: '',
-})
 const source = initial()
 for (const k of Object.keys(source) as (keyof typeof source)[]) {
   const value = route.query[k]
@@ -99,46 +90,29 @@ const statusOptions = computed(() =>
           ).map((k) => [k, T(k)]),
         ),
 )
-const rows = computed(() => {
-  const { q, status, category, from, to, wh, brand, group } = filter.value
-  const match = (...v: string[]) => v.join(' ').toLowerCase().includes(q.trim().toLowerCase())
-  const range = (t: number) =>
-    (!from || date(t).slice(0, 10) >= from) && (!to || date(t).slice(0, 10) <= to)
-  if (orders)
-    return s.db.orders.filter(
-      (o) =>
-        (!wh || o.warehouse === wh) &&
-        match(o.id, o.customerName) &&
-        (!status || status === o.status) &&
-        range(o.events[0].time),
-    )
-  if (logs)
-    return s.db.logs.filter(
-      (m) =>
-        (!wh || m.warehouse === wh) &&
-        match(m.id, product(m.productId).name, product(m.productId).sku, m.source) &&
-        (!status || m.type === status) &&
-        range(m.time),
-    )
-  if (customers) return s.db.customers.filter((c) => match(c.name, c.phone, c.email))
-  return (
-    inv && wh ? s.db.products.map((p) => ({ ...p, stock: balance(p, wh) })) : s.db.products
-  ).filter(
-    (p) =>
-      (!brand || p.brand === brand) &&
-      (!group || p.group === group) &&
-      match(p.name, p.sku, p.code || '', p.spec || '') &&
-      (!category || category === cats[p.category]) &&
-      (!status ||
-        (goods
-          ? (status === 'on') === p.active
-          : status === 'low'
-            ? p.stock <= p.threshold
-            : status === 'empty'
-              ? !p.stock
-              : p.stock > p.threshold)),
-  )
-})
+const rows = computed(() => businessRows(s.db, scope, filter.value))
+function period(n: number) {
+  criteria.value.from = date(today() - (n - 1) * day).slice(0, 10)
+  criteria.value.to = date(today()).slice(0, 10)
+  apply()
+}
+const applied = computed(() =>
+  Object.entries(filter.value)
+    .filter(([, v]) => v)
+    .map(([k, v]) => {
+      const books = s.db.v2!.books
+      if (k === 'status')
+        return Object.entries(statusOptions.value).find(([key]) => key === v)?.[1] || v
+      if (k === 'category') return T(v)
+      if (k === 'from' || k === 'to')
+        return (k === 'from' ? L('起', 'From') : L('止', 'To')) + ' ' + v
+      if (k === 'q') return v
+      return (
+        [...books.brands, ...books.warehouses, ...books.categories].find((x) => x.id === v)?.name ||
+        v
+      )
+    }),
+)
 const columns = computed(() => (logs ? undefined : businessColumns(scope)))
 const rowStock = computed(() =>
   inv ? (rows.value as Product[]).reduce((n, p) => n + p.stock, 0) : 0,
@@ -271,9 +245,6 @@ async function excel() {
     }
     await download(records, scope)
     await s.run(scope + '.export', records.length)
-    ElMessage.success(
-      L('已导出 ' + records.length + ' 条记录', 'Exported ' + records.length + ' records'),
-    )
   } catch {
     ElMessage.error(L('导出失败，请重试', 'Export failed. Please retry.'))
   } finally {
@@ -403,7 +374,24 @@ onDeactivated(() => {
           :min="criteria.from"
         />
       </div>
+      <button type="button" v-if="orders || logs || inv" class="vbtn" @click="advanced = !advanced">
+        {{ L('更多筛选', 'More filters') }} {{ advanced ? '−' : '+' }}
+      </button>
+      <template v-if="advanced && (orders || logs)"
+        ><button type="button" class="vbtn" v-for="n in [7, 30, 90]" :key="n" @click="period(n)">
+          {{ L('近 ' + n + ' 天', n + ' days') }}
+        </button></template
+      >
+      <select v-if="advanced && inv" v-model="criteria.brand" :aria-label="T('brands')">
+        <option value="">{{ L('全部品牌', 'All brands') }}</option>
+        <option v-for="x in s.db.v2!.books.brands" :key="x.id" :value="x.id">{{ x.name }}</option>
+      </select>
     </SearchForm>
+    <div class="vbar" v-if="applied.length">
+      <small>{{ L('已应用', 'Applied') }}</small
+      ><span class="pill" v-for="(v, i) in applied" :key="i">{{ v }}</span
+      ><button class="vbtn" @click="apply(true)">{{ L('清空筛选', 'Clear filters') }}</button>
+    </div>
     <DataTable
       :columns="columns"
       :rows="logs ? undefined : (rows as Entry[])"
@@ -447,7 +435,9 @@ onDeactivated(() => {
       </template>
       <template #cell="{ row, column, value }">
         <div v-if="column.key === 'product' && 'sku' in row" class="cell">
-          <button @click="detail = product(row.id)"><Thumb :image="row.image" /></button>
+          <button :aria-label="row.name" @click="detail = product(row.id)">
+            <Thumb :image="row.image" />
+          </button>
           <div>
             <button style="font-weight: 600; text-align: left" @click="detail = product(row.id)">
               {{ row.name }}</button><small>{{ row.sku }}</small>

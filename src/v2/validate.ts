@@ -54,6 +54,19 @@ function validHistory(d: Doc) {
 export function validateExtension(db: DB) {
   const v = db.v2
   if (!v) return true
+  if (
+    (db.revision !== undefined && typeof db.revision !== 'string') ||
+    (db.updatedAt !== undefined && !Number.isSafeInteger(db.updatedAt))
+  )
+    return false
+  if (
+    db.users.some(
+      (u) =>
+        (u.dept && !v.books.departments.some((d) => d.id === u.dept)) ||
+        (u.job && !v.books.jobs.some((j) => j.id === u.job)),
+    )
+  )
+    return false
   const unique = (rows: { id: string }[]) =>
     Array.isArray(rows) &&
     rows.every((x) => x && typeof x.id === 'string' && !!x.id) &&
@@ -79,6 +92,62 @@ export function validateExtension(db: DB) {
     )
   )
     return false
+  const users = new Set(db.users.map((u) => u.id)),
+    customers = new Set(db.customers.map((c) => c.id))
+  const strings = (...args: unknown[]) => args.every((a) => typeof a === 'string')
+  const timed = (x: { actor: string; time: number }) =>
+    users.has(x.actor) && Number.isSafeInteger(x.time)
+  if (
+    v.messages.some(
+      (m) => !timed(m) || typeof m.read !== 'boolean' || !strings(m.page, m.body, m.source, m.type),
+    ) ||
+    v.audit.some((a) => !timed(a) || !strings(a.action, a.source, a.summary)) ||
+    v.follow.some(
+      (f) => !timed(f) || !customers.has(f.customer) || !strings(f.note, f.via, f.next),
+    ) ||
+    books.some((b) =>
+      v.books[b].some((x) => typeof x.active !== 'boolean' || !strings(x.name, x.code)),
+    )
+  )
+    return false
+  const optional = (...args: unknown[]) =>
+    args.every((a) => a === undefined || typeof a === 'string')
+  if (
+    db.roles.some((r) => r.scope !== undefined && !['self', 'dept', 'all'].includes(r.scope)) ||
+    db.users.some((u) => !optional(u.username, u.phone) || ![0, 1, 2].includes(u.avatar)) ||
+    db.customers.some(
+      (c) =>
+        (c.owner && !users.has(c.owner)) ||
+        !optional(c.code, c.note, c.contact, c.kind, c.origin, c.level),
+    ) ||
+    db.orders.some(
+      (o) => !optional(o.contact, o.address, o.tracking, o.carrier, o.creator, o.note),
+    ) ||
+    db.logs.some((l) => !strings(l.reason, l.source) || !optional(l.sku, l.name)) ||
+    db.products.some(
+      (p) =>
+        !optional(p.brand, p.group, p.code, p.spec, p.unit) ||
+        (p.buy !== undefined && (!Number.isSafeInteger(p.buy) || p.buy < 0)),
+    ) ||
+    books.some((b) =>
+      v.books[b].some(
+        (x) =>
+          !optional(
+            x.parent,
+            x.phone,
+            x.address,
+            x.email,
+            x.note,
+            x.en,
+            x.icon,
+            x.contact,
+            x.level,
+          ),
+      ),
+    )
+  )
+    return false
+  const receiptCounts = new Map<string, number>()
   const warehouse = new Map(db.orders.map((o) => [o.id, o.warehouse]))
   if (db.orders.some((o) => !sites.has(o.warehouse!))) return false
   const moves = new Map<string, number>()
@@ -99,7 +168,10 @@ export function validateExtension(db: DB) {
   const docs = new Map(v.docs.map((d) => [d.id, d]))
   const received = new Map<string, number>(),
     returns = new Map<string, number>()
-  for (const g of v.receipts) {
+  const sales = new Map(db.orders.map((o) => [o.id, o]))
+  for (const g of [...v.receipts].reverse()) {
+    if (!timed(g)) return false
+    receiptCounts.set(g.doc, (receiptCounts.get(g.doc) ?? 0) + 1)
     const d = docs.get(g.doc)
     if (
       !d ||
@@ -117,11 +189,19 @@ export function validateExtension(db: DB) {
         !match(g.id, d.warehouse, l.productId, l.qty)
       )
         return false
-      received.set(key, (received.get(key) || 0) + l.qty)
+      const cumulative = (received.get(key) || 0) + l.qty
+      if (l.received !== cumulative || !strings(l.name, l.sku)) return false
+      received.set(key, cumulative)
     }
   }
   for (const d of v.docs) {
     if (
+      !users.has(d.owner) ||
+      !d.history.every(timed) ||
+      !Number.isSafeInteger(d.created) ||
+      !strings(d.note, d.source, d.partner, d.eta) ||
+      (d.kind === 'refund' && !warehouse.has(d.source)) ||
+      (d.kind === 'back' && docs.get(d.source)?.kind !== 'purchase') ||
       !kinds.includes(d.kind) ||
       !sites.has(d.warehouse) ||
       !d.lines.length ||
@@ -136,8 +216,7 @@ export function validateExtension(db: DB) {
       done !== !!d.completed ||
       (done && d.completed !== d.history.at(-1)?.time) ||
       (d.kind === 'purchase' &&
-        d.history.filter((h) => h.op === 'receive').length !==
-          v.receipts.filter((g) => g.doc === d.id).length)
+        d.history.filter((h) => h.op === 'receive').length !== (receiptCounts.get(d.id) ?? 0))
     )
       return false
     if (d.kind === 'transfer' && (d.to === d.warehouse || !sites.has(d.to))) return false
@@ -151,6 +230,9 @@ export function validateExtension(db: DB) {
     for (const l of d.lines) {
       const id = l.productId
       if (
+        !strings(l.sku, l.name) ||
+        !Number.isSafeInteger(l.book) ||
+        !Number.isSafeInteger(l.received) ||
         !products.has(id) ||
         !Number.isSafeInteger(l.qty) ||
         l.qty < (d.kind === 'counting' ? 0 : 1) ||
@@ -163,6 +245,18 @@ export function validateExtension(db: DB) {
         (l.received !== (received.get(d.id + '|' + id) || 0) || l.received > l.qty)
       )
         return false
+      if (d.kind === 'back' || d.kind === 'refund') {
+        const source = d.kind === 'back' ? docs.get(d.source) : sales.get(d.source)
+        const original = source?.lines.find((x) => x.productId === id)
+        if (
+          !original ||
+          source?.warehouse !== d.warehouse ||
+          original.priceFen !== l.priceFen ||
+          l.qty > ('received' in original ? original.received : original.qty) ||
+          ('status' in source && source.status !== 'done')
+        )
+          return false
+      }
       if (!done) continue
       if (
         d.kind === 'transfer' &&
@@ -174,9 +268,7 @@ export function validateExtension(db: DB) {
         const sale = d.kind === 'refund',
           key = d.source + '|' + id,
           n = (returns.get(key) || 0) + l.qty
-        const source = sale
-          ? db.orders.find((o) => o.id === d.source && o.status === 'done')
-          : docs.get(d.source)
+        const source = sale ? sales.get(d.source) : docs.get(d.source)
         const x = source?.lines.find((i) => i.productId === id)
         if (
           !x ||

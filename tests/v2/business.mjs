@@ -43,7 +43,7 @@ async function check(id, expected) {
 }
 try {
   await p.goto(base)
-  await click('一键体验演示账号')
+  await click('一键进入管理员工作台')
   await at('canvas').first().waitFor()
   assert(p.url().includes('/home'))
   await role('采购员')

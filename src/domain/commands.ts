@@ -1,8 +1,9 @@
+import {businessError} from '../errors'
 import { batchLimit, validProduct, codeValid } from './product'
 import { adminCommand } from './admin'
 import type { DB, Product, Movement, Order, Status } from './model'
 export function check(ok: unknown, code = 'invalid'): asserts ok {
-  if (!ok) throw Error(code)
+  if (!ok) throw businessError(code)
 }
 // Unique local demo record identifiers also work on non-HTTPS LAN previews.
 import { localId as id, maxQty, skuKey, deletionReasons } from './model'

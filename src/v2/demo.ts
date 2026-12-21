@@ -67,7 +67,14 @@ export function demo(db: DB, now: number) {
     )
   }
   for (let i = 0; i < 100; i++)
-    build('purchase', i, now - (114 - i) * 0.85 * day, i % 3 ? 'GZ' : 'SH', '', i < 86 ? 4 : i % 6)
+    build(
+      'purchase',
+      i,
+      now - (i >= 96 ? (100 - i) * 0.48 : (114 - i) * 0.85) * day,
+      i % 3 ? 'GZ' : 'SH',
+      '',
+      i < 86 ? 4 : i % 6,
+    )
   for (let i = 0; i < 24; i++)
     build('transfer', i, now - (32 - i) * 0.37 * day, 'GZ', '', i < 20 ? 4 : i % 4)
   for (let i = 0; i < 12; i++)

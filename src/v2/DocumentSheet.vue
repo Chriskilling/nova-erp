@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import { queries } from '../services'
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { ElMessageBox } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { useApp } from '../store'
 import { L, T } from '../locales'
-import { date, day, money } from '../domain/model'
+import { date, day, money, maxQty } from '../domain/model'
 import { balance } from '../domain/commands'
 import { confirmDiscard, useUnsaved } from '../unsaved'
 import type { Doc, Kind, Part } from './schema'
@@ -18,7 +19,7 @@ const s = useApp(),
   count = k === 'counting',
   ret = k === 'refund' || k === 'back'
 const v = computed(() => s.db.v2!),
-  current = computed(() => v.value.docs.find((x) => x.id === props.id)),
+  current = computed(() => queries.document(s.db, props.id)),
   editing = ref(props.edit),
   comment = ref(''),
   qty = ref<number[]>([])
@@ -131,6 +132,18 @@ function startEdit() {
 }
 const print = () => window.print()
 async function act(op: string) {
+  if (s.busy) return
+  const invalid = document.querySelector<HTMLInputElement>('.vdoc :invalid')
+  if (invalid && ['draft', 'receive'].includes(op)) {
+    invalid.focus()
+    ElMessage.error(T('invalid'))
+    return
+  }
+  if (op === 'reject' && !comment.value.trim()) {
+    document.querySelector<HTMLInputElement>('.vdoc [name=comment]')?.focus()
+    ElMessage.error(L('请填写驳回原因', 'Enter a reason for rejection'))
+    return
+  }
   if (
     ['execute', 'receive', 'cancel', 'approve', 'reject'].includes(op) &&
     !(await ElMessageBox.confirm(d.value.id + ' · ' + T(k), T(op)).then(
@@ -139,11 +152,8 @@ async function act(op: string) {
     ))
   )
     return
-  const key = ['approve', 'reject'].includes(op)
-    ? 'approval.decide'
-    : k + (['execute', 'receive'].includes(op) ? '.execute' : '.create')
   if (
-    await s.run(key, {
+    await s.actions.document(k, {
       op,
       id: props.id || undefined,
       draft: a.value,
@@ -179,7 +189,7 @@ async function act(op: string) {
       <div class="vgrid" v-if="editing">
         <label v-if="ret"
           >{{ L('来源单据', 'Original order')
-          }}<select name="source" v-model="a.source" @change="changeSource">
+          }}<select required name="source" v-model="a.source" @change="changeSource">
             <option value="">—</option>
             <option v-for="[id, name] in originalOptions" :key="id" :value="id">
               {{ id }} · {{ name }}
@@ -188,7 +198,7 @@ async function act(op: string) {
         >
         <label v-if="buy"
           >{{ L('供应商', 'Supplier')
-          }}<select name="vendor" v-model="a.vendor">
+          }}<select required name="vendor" v-model="a.vendor">
             <option value="">—</option>
             <option
               v-for="w in v.books.suppliers.filter((w) => w.active)"
@@ -214,7 +224,7 @@ async function act(op: string) {
         >
         <label v-if="k === 'transfer'"
           >{{ L('调入仓', 'To')
-          }}<select name="to" v-model="a.to">
+          }}<select required name="to" v-model="a.to">
             <option value="">—</option>
             <option
               v-for="x in warehouses.filter((x) => x.id !== a.warehouse)"
@@ -226,7 +236,7 @@ async function act(op: string) {
           </select></label
         >
         <label v-if="buy"
-          >{{ L('预计到货', 'Expected date') }}<input type="date" v-model="a.eta"
+          >{{ L('预计到货', 'Expected date') }}<input required type="date" v-model="a.eta"
         /></label>
       </div>
       <div class="vgrid" v-else>
@@ -265,7 +275,14 @@ async function act(op: string) {
           <tbody>
             <tr v-for="(l, i) in d.lines" :key="i">
               <td>
-                <select v-if="editing" name="sku" v-model="l.productId" @change="choose(l)">
+                <select
+                  v-if="editing"
+                  required
+                  :aria-label="T('products')"
+                  name="sku"
+                  v-model="l.productId"
+                  @change="choose(l)"
+                >
                   <option value="">—</option>
                   <option v-for="p in products" :value="p.id" :key="p.id">
                     {{ p.sku }} · {{ p.name }}
@@ -284,6 +301,9 @@ async function act(op: string) {
                 <input
                   v-if="editing"
                   type="number"
+                  required
+                  :max="maxQty"
+                  :aria-label="L('数量', 'Units')"
                   name="units"
                   :min="count ? 0 : 1"
                   v-model.number="l.qty"
@@ -297,6 +317,8 @@ async function act(op: string) {
                 ><td>
                   <input
                     v-if="buy && editing"
+                    required
+                    :aria-label="L('单价', 'Price')"
                     name="cost"
                     type="number"
                     step=".01"
@@ -315,6 +337,8 @@ async function act(op: string) {
               <td v-if="execute && buy">
                 <input
                   type="number"
+                  required
+                  :aria-label="T('receive')"
                   name="received"
                   v-model.number="qty[i]"
                   min="0"
@@ -341,7 +365,7 @@ async function act(op: string) {
       </div>
       <label v-if="editing"
         >{{ ret ? L('退货原因（必填）', 'Return reason (required)') : L('备注', 'Notes')
-        }}<input name="note" v-model="a.note" maxlength="180"
+        }}<input :required="ret" name="note" v-model="a.note" maxlength="180"
       /></label>
       <template v-else
         ><p>{{ d.note }}</p>
@@ -350,11 +374,20 @@ async function act(op: string) {
             >{{ L('打开原始单据', 'Open source document') }} →</router-link
           >
         </div>
+        <div v-if="buy && s.can('back')" class="vbar">
+          <router-link
+            v-for="link in v.docs.filter((x) => x.kind === 'back' && x.source === d.id)"
+            :key="link.id"
+            :to="'/back?id=' + link.id"
+            >{{ T('back') }} · {{ link.id }}</router-link
+          >
+        </div>
         <div class="vbar" v-if="d.source">
-          <router-link v-if="k === 'refund' && s.can('orders')" :to="'/orders/' + d.source">{{
-            d.source
-          }}</router-link><router-link
-            v-if="k === 'back' && s.can('purchase')"
+          <router-link
+            v-if="k === 'refund' && s.can('orders') && s.db.orders.some((o) => o.id === d.source)"
+            :to="'/orders/' + d.source"
+            >{{ d.source }}</router-link><router-link
+            v-if="k === 'back' && s.can('purchase') && v.docs.some((x) => x.id === d.source)"
             :to="'/purchase?id=' + d.source"
             >{{ d.source }}</router-link
           >
@@ -383,12 +416,10 @@ async function act(op: string) {
           L('保存草稿', 'Save draft')
         }}</el-button>
         <template v-else>
-          <el-button v-if="buy && s.can('purchase.export')" @click="print">{{
-            L('打印', 'Print')
-          }}</el-button>
+          <el-button v-if="s.can(k + '.export')" @click="print">{{ L('打印', 'Print') }}</el-button>
           <template v-if="canEdit"
             ><el-button @click="startEdit">{{ T('edit') }}</el-button
-            ><el-button type="primary" @click="act('submit')">{{
+            ><el-button type="primary" :loading="s.busy" @click="act('submit')">{{
               T('submit')
             }}</el-button></template
           >
@@ -409,8 +440,10 @@ async function act(op: string) {
           >
           <template
             v-if="d.approval === 'review' && s.can('approval.decide') && d.owner !== s.actor"
-            ><el-button type="danger" plain @click="act('reject')">{{ T('reject') }}</el-button
-            ><el-button type="primary" @click="act('approve')">{{
+            ><el-button type="danger" plain :loading="s.busy" @click="act('reject')">{{
+              T('reject')
+            }}</el-button
+            ><el-button type="primary" :loading="s.busy" @click="act('approve')">{{
               T('approve')
             }}</el-button></template
           >

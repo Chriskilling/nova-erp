@@ -36,12 +36,13 @@ const msg = computed(() => v.value.messages.find((x) => x.id === id.value))
 function read(key: string) {
   id.value = key
   if (s.can('inbox.read') && (!key || v.value.messages.some((m) => m.id === key && !m.read)))
-    s.run('inbox.read', key)
+    s.actions.read(key)
 }
 watch(
   () => r.fullPath,
   () => {
     if (r.name === 'inbox') {
+      if(r.query.status)type.value=from.value=to.value=""
       status.value = String(r.query.status || '')
       if (r.query.id) read(String(r.query.id))
     }

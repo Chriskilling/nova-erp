@@ -126,7 +126,7 @@ function fromPicker() {
     @closed="emit('close')"
     @update:model-value="!lock && emit('close')"
   >
-    <div class="progress8">
+    <p>{{L('文件仅在当前浏览器处理，请勿导入真实或敏感资料。','Files are processed in this browser. Do not import real or sensitive data.')}}</p><div class="progress8">
       <div
         v-for="(label, i) in steps"
         :key="label"

@@ -1,10 +1,19 @@
 <script setup lang="ts" generic="T extends { id: string }">
+import { queryRows } from '../services'
 import { ref, computed, watch, onMounted, onUnmounted, shallowRef } from 'vue'
 import { ElMessage } from 'element-plus'
 import { L, T as translate } from '../locales'
 import { useApp } from '../store'
 import TableTools from '../table/TableTools.vue'
-import { type Column, type Pin, normalize, ordered, storageKey, persist, restore } from '../table/config'
+import {
+  type Column,
+  type Pin,
+  normalize,
+  ordered,
+  storageKey,
+  persist,
+  restore,
+} from '../table/config'
 import '../table/table.scss'
 const props = defineProps<{
   total: number
@@ -59,23 +68,15 @@ function sort(c: Column<T>) {
   selected.value = []
   emit('sort', sortKey.value, direction.value)
 }
-const sorted = computed(() => {
-  const rows = props.rows ?? []
+const entries = computed(() => {
   const col = schema.value.find((c) => c.key === sortKey.value)
-  if (!col || !direction.value) return rows
-  const collator = new Intl.Collator(s.lang, { numeric: true })
-  return [...rows].sort((a, b) => {
-    const x = col.value(a),
-      y = col.value(b)
-    return (
-      direction.value *
-      (typeof x === 'number' && typeof y === 'number' ? x - y : collator.compare(String(x), String(y)))
-    )
-  })
+  return queryRows(props.rows ?? [], {
+    page: page.value,
+    pageSize: size.value,
+    filters: {},
+    sort: col ? { value: col.value, direction: direction.value, locale: s.lang } : undefined,
+  }).items
 })
-const entries = computed(() =>
-  sorted.value.slice((page.value - 1) * size.value, page.value * size.value),
-)
 const checked = computed(
   () => !!entries.value.length && entries.value.every((r) => selected.value.includes(r.id)),
 )
@@ -95,7 +96,10 @@ const visible = computed(() =>
     }),
 )
 const pinSpace = computed(() =>
-  Math.max(0, Math.floor(available.value * 0.63) - side.value - (keepActions.value ? action.value : 0)),
+  Math.max(
+    0,
+    Math.floor(available.value * 0.63) - side.value - (keepActions.value ? action.value : 0),
+  ),
 )
 function canPin(key: string, pin: Pin) {
   return (

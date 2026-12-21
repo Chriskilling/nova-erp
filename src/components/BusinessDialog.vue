@@ -16,6 +16,13 @@ watch(
   { immediate: true },
 )
 useUnsaved(() => !!open.value && initial.value !== JSON.stringify(props.draft))
+function focusFirst() {
+  document
+    .querySelector<HTMLElement>(
+      '.el-overlay .fields input:not([disabled]),.el-overlay .fields select:not([disabled])',
+    )
+    ?.focus({ preventScroll: true })
+}
 function close() {
   if (!s.busy && confirmDiscard()) open.value = false
 }
@@ -32,6 +39,7 @@ function save() {
     :before-close="close"
     width="560"
     size="min(780px, 100vw)"
+    @opened="focusFirst"
     destroy-on-close
     ><form class="fields" @submit.prevent="save">
       <slot /><button hidden :disabled="disabled"></button>

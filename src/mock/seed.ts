@@ -103,7 +103,7 @@ export function seed(now = Date.now(), expanded = false): DB {
         ['云栖', '星屿', '远川', '澄光', '松墨', '南汀', '栖木', '雾蓝', '岚图', '鹿原'][i % 10] +
         ['科技', '商贸', '设计', '零售', '实业', '网络', '文化', '供应链'][Math.floor(i / 10)],
       phone: '1000000' + (1000 + i),
-      email: 'demo' + i + '@example.com',
+      email: 'contact' + i + '@example.invalid',
       createdAt: now - 110 * day,
     })
   for (let i = 0; i < (expanded ? 320 : 180); i++) {

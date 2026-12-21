@@ -21,9 +21,9 @@ try {
     })
     const shot = async (name) => p.screenshot({ path: dir + '/' + width + '-' + name + '.png' })
     await p.goto(base)
-    await p.getByText('一键体验演示账号').waitFor()
+    await p.getByText('一键进入管理员工作台').waitFor()
     if (width === 1280) await shot('login')
-    await p.getByText('一键体验演示账号').click()
+    await p.getByText('一键进入管理员工作台').click()
     await p.locator('canvas').first().waitFor()
     for (const path of [
       'dashboard',

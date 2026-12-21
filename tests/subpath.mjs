@@ -20,6 +20,7 @@ const server = createServer(async (req, res) => {
         css: 'text/css',
         html: 'text/html',
         svg: 'image/svg+xml',
+        ttf: 'font/ttf',
       }[file.split('.').pop()],
     )
     res.end(data)
@@ -38,18 +39,43 @@ try {
   page.on('console', (m) => {
     if (m.type() === 'error') errors.push(m.text())
   })
+  page.on('response', (r) => {
+    if (r.status() >= 400) errors.push(r.url())
+  })
+  page.on('requestfailed', (r) => errors.push(r.url()))
   for (const root of [
     'http://127.0.0.1:' + server.address().port + '/nova/',
-    process.env.DEV || 'http://127.0.0.1:5173/',
+    process.env.DEV || process.env.BASE || 'http://localhost:5291/',
   ]) {
     await page.goto(root)
-    await page.getByText('一键体验演示账号').click()
+    await page.getByText('一键进入管理员工作台').click()
     await page.locator('canvas').first().waitFor()
     await page.goto(root + '#/orders/SO-260918')
     await page.getByText('NV-1001').waitFor()
     await page.reload()
     await page.getByText('NV-1001').waitFor()
-    console.log('Deep link reload passed', root)
+    await page.getByText('打印预览', { exact: true }).click()
+    await page.locator('.papers8 svg').first().waitFor()
+    const download = async (text) => {
+      const [item] = await Promise.all([
+        page.waitForEvent('download'),
+        page.getByText(text, { exact: true }).click(),
+      ])
+      assert.equal(await item.failure(), null)
+      assert((await readFile(await item.path())).length > 1000)
+    }
+    await download('导出 PDF')
+    await page.locator('.paper8 .el-dialog__headerbtn').click()
+    await page.goto(root + '#/products')
+    await download('导出 Excel')
+    await page.getByText('批量导入', { exact: true }).click()
+    await download('下载模板')
+    assert(
+      await page.evaluate(() =>
+        Array.from(document.images).some((i) => i.src.endsWith('nova.svg') && i.naturalWidth > 0),
+      ),
+    )
+    console.log('Deep link, PDF, font, Excel, image passed', root)
   }
   assert.deepEqual(errors, [])
 } finally {

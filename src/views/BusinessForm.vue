@@ -56,8 +56,9 @@ const suggested = computed(() => {
   return 'NV-' + (largest + 1)
 })
 const products = computed(() => s.db.products.filter((x) => x.active))
+const catalog = computed(() => new Map(products.value.map((p) => [p.id, p])))
 function product(id: string) {
-  return products.value.find((p) => p.id === id)
+  return catalog.value.get(id)
 }
 function shortage(id: string) {
   return (
@@ -165,19 +166,15 @@ async function save() {
     ElMessage.error(T('invalid'))
     return
   }
-  if (
-    await s.run(
-      props.scope + '.' + op.value,
-      (
-        {
-          products: p.value,
-          customers: c.value,
-          inventory: movement.value,
-          orders: order.value,
-        } as Record<string, unknown>
-      )[props.scope],
-    )
-  ) {
+  const saved =
+    props.scope === 'inventory'
+      ? await s.actions.stock(op.value, movement.value)
+      : props.scope === 'orders'
+        ? await s.actions.sale(order.value)
+        : props.scope === 'products' && p.value
+          ? await s.actions.product(op.value, p.value)
+          : props.scope === 'customers' && c.value && (await s.actions.customer(op.value, c.value))
+  if (saved) {
     visible.value = false
     emit('saved')
   }
@@ -336,9 +333,7 @@ async function save() {
         </select></label
       ><label>{{ L('备注', 'Notes') }}<input v-model="c.note" /></label>
       <p class="wide">
-        {{
-          L('仅填写虚构资料。电话和邮箱至少填写一项。', 'Demo data only. Enter a phone or email.')
-        }}
+        {{ L('电话和邮箱至少填写一项。', 'Enter a phone or email.') }}
       </p>
       <label class="wide"
         >{{ L('客户名称', 'Customer name') }} *<input

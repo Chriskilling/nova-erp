@@ -172,7 +172,7 @@ async function download() {
       </button>
     </section>
     <section class="panel users-panel" style="min-width: 0">
-      <h2>{{ L('演示用户 · 仅前端模拟权限', 'Demo users · Simulated permissions only') }}</h2>
+      <h2>{{ L('人员与岗位', 'People and positions') }}</h2>
       <div class="filters">
         <el-input clearable v-model="q" :placeholder="L('搜索用户姓名', 'Search by name')" />
         <select v-model="role" aria-label="role">
@@ -202,7 +202,7 @@ async function download() {
           <td>
             <div class="cell">
               <input
-                type="checkbox"
+                :aria-label="u.name" type="checkbox"
                 v-if="s.can('users.edit') && u.id !== 'admin' && u.id !== s.actor"
                 v-model="selected"
                 :value="u.id"
@@ -264,7 +264,7 @@ async function download() {
           <option v-for="r in s.db.roles" :key="r.id" :value="r.id">{{ name(r.id) }}</option>
         </select></label
       ><label>{{ L('用户名', 'Username') }}<input v-model.trim="user.username" /></label
-      ><label>{{ L('演示电话', 'Demo phone') }}<input v-model="user.phone" /></label>
+      ><label>{{ L('联系电话', 'Phone') }}<input v-model="user.phone" /></label>
       <label
         >{{ T('departments')
         }}<select v-model="user.dept">

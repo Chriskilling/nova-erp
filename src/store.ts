@@ -1,20 +1,33 @@
+import { workflows } from './services'
 import { project } from './v2/access'
-import { read, save } from './v2/storage'
+import { auth, enabled } from './auth'
+import { fault, type Fault } from './errors'
+import { success } from './feedback'
+import { identify } from './api'
+import { hasChanges } from './unsaved'
 import type { Audit } from './v2/schema'
 import { localId } from './domain/model'
-import { audit } from './v2/commands'
+import { shallowRef } from 'vue'
 import { computed, ref, watchEffect } from 'vue'
 import { defineStore } from 'pinia'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { L, T, i18n } from './locales'
 import { allowed, snapshot, submit } from './api'
 import type { DB } from './domain/model'
-const session = 'nova.session.v1',
-  prefs = 'nova.prefs.v1'
+const prefs = 'nova.prefs.v1'
 export const useApp = defineStore('app', () => {
   // Rejected commands cannot write their partial snapshots back to storage.
   const failures = ref<Audit[]>([])
-  const raw = ref<DB>({ users: [], products: [], roles: [], orders: [], logs: [], customers: [] })
+  const failure = shallowRef<Fault>(),
+    epoch = ref(0)
+  const raw = shallowRef<DB>({
+    users: [],
+    products: [],
+    roles: [],
+    orders: [],
+    logs: [],
+    customers: [],
+  })
   const busy = ref(false),
     failed = ref(false),
     ready = ref(false),
@@ -77,61 +90,84 @@ export const useApp = defineStore('app', () => {
       ElMessage.error(T('saveError'))
     }
   })
-  function login(id: string) {
-    if (busy.value && id) return
+  function clearTabs() {
+    failures.value = []
     try {
-      if (id) localStorage.setItem(session, id)
-      else localStorage.removeItem(session)
-      try {
-        const d = read(),
-          u = d.users.find((x) => x.id === id)
-        if (u) u.last = Date.now()
-        audit(d, id || actor.value, id ? (actor.value ? 'switchUser' : 'login') : 'logout')
-        save(d)
-        db.value = d
-      } catch {
-        ElMessage.warning(T('saveError'))
-      }
-      if (actor.value && actor.value !== id) {
-        try {
-          const prefix = 'nova.tabs.' + actor.value + '.'
-          for (const key of Object.keys(sessionStorage))
-            if (key.startsWith(prefix)) sessionStorage.removeItem(key)
-        } catch {
-          // A disabled session store also prevents restoring tabs.
-        }
-      }
+      for (const key of Object.keys(sessionStorage))
+        if (key.startsWith('nova.tabs.' + actor.value + '.')) sessionStorage.removeItem(key)
+    } catch {}
+  }
+  async function login(id: string) {
+    if (busy.value) return
+    busy.value = true
+    try {
+      const data = await identify(id, actor.value)
+      clearTabs()
+      db.value = data
       actor.value = id
-    } catch {
+    } catch (e) {
       if (!id) {
+        clearTabs()
         actor.value = ''
         try {
-          localStorage.setItem(session, '')
-          return
+          auth.persist('')
         } catch {
           ElMessage.error(
             L(
-              '已退出，请清除浏览器中的演示会话后再刷新',
-              'Signed out. Clear the stored demo session before reloading.',
+              '已退出，请清除本地会话后再刷新',
+              'Signed out. Clear the local session before reloading.',
             ),
           )
           return
         }
       }
+      const failure = fault(e)
       ElMessage.error(
-        L(
-          '无法保存演示会话，请检查浏览器存储后重试',
-          'Cannot save session. Check browser storage and retry.',
-        ),
+        failure.code === 'UNKNOWN'
+          ? L(
+              '无法保存会话，请检查浏览器存储后重试',
+              'Cannot save session. Check browser storage and retry.',
+            )
+          : failure.text,
       )
+    } finally {
+      busy.value = false
     }
+  }
+  async function synchronize() {
+    const unsafe = () =>
+      busy.value ||
+      hasChanges() ||
+      !!document.querySelector('.el-overlay:not([style*="display: none"]),.import-ui')
+    if (!unsafe() && !failed.value) {
+      try {
+        const data = await snapshot()
+        if (!unsafe()) {
+          if (!enabled(data, actor.value)) actor.value = ''
+          db.value = data
+          epoch.value++
+          return
+        }
+      } catch {}
+    }
+    ElMessage.warning({
+      message: L(
+        '其他窗口已更新数据，请保留输入后刷新',
+        'Data changed in another tab. Copy your input and reload.',
+      ),
+      duration: 0,
+      showClose: true,
+      grouping: true,
+    })
   }
   async function load() {
     try {
       db.value = await snapshot()
-      actor.value = localStorage.getItem(session) || ''
+      actor.value = auth.restore(raw.value)
+      failure.value = undefined
       failed.value = false
-    } catch {
+    } catch (e) {
+      failure.value = fault(e)
       failed.value = true
     } finally {
       ready.value = true
@@ -141,16 +177,22 @@ export const useApp = defineStore('app', () => {
     if (busy.value) return false
     busy.value = true
     try {
-      db.value = await submit(action, actor.value, payload)
-      if (['settings.reset', 'recover'].includes(action)) {
-        failures.value = []
-        login('')
+      db.value = await submit(action, actor.value, payload, raw.value.revision ?? '')
+      if (['settings.reset', 'recover', 'restore', 'recoverBackup'].includes(action)) {
+        clearTabs()
+        actor.value = ''
+        try {
+          auth.persist('')
+        } catch {
+          ElMessage.warning(T('saveError'))
+        }
         failed.value = false
       }
-      ElMessage.success({ message: T('saved'), duration: 1500, grouping: true })
+      ElMessage.success({ message: success(action, payload), duration: 1500, grouping: true })
       return true
     } catch (e) {
-      const key = e instanceof Error && /^[a-zA-Z]{2,24}$/.test(e.message) ? e.message : 'saveError'
+      const problem = fault(e),
+        key = problem.key || problem.code
       if (actor.value) {
         failures.value = [
           {
@@ -165,7 +207,7 @@ export const useApp = defineStore('app', () => {
           ...failures.value,
         ].slice(0, 100)
       }
-      ElMessage.error(T(key))
+      ElMessage.error({ message: problem.text, grouping: true })
       return false
     } finally {
       busy.value = false
@@ -175,8 +217,8 @@ export const useApp = defineStore('app', () => {
     if (
       await ElMessageBox.confirm(
         L(
-          '所有商品、订单、库存、客户、用户与角色将被覆盖，保留主题与语言。此操作不可撤销。',
-          'Replace products, orders, inventory, customers, users and roles? Theme and language stay. This cannot be undone.',
+          '将覆盖当前浏览器同源的商品、客户、供应商、各仓库存和流水、采购与销售订单、退货、审批、调拨、盘点、消息、日志、用户、角色及组织架构。保留主题与语言。请先备份，确认重置体验数据？',
+          'Reset local sandbox products, customers, suppliers, warehouse balances and movements, purchases, sales, returns, approvals, transfers, counts, messages, logs, users, roles and organization for this origin? Theme and language stay. Back up first.',
         ),
         T('reset'),
         { type: 'warning' },
@@ -188,7 +230,12 @@ export const useApp = defineStore('app', () => {
       await run(failed.value ? 'recover' : 'settings.reset')
   }
   return {
+    actions: workflows(run),
     db,
+    failure,
+    epoch,
+    synchronize,
+    backupSource: () => (can('settings.reset') ? raw.value : undefined),
     failures: computed(() => (can('audit') ? failures.value : [])),
     user,
     role,

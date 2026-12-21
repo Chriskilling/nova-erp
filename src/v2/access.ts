@@ -25,19 +25,23 @@ export function project(db: DB, id: string): DB {
     can = (k: string) => allowed(db, id, k)
   const orders = can('orders') ? db.orders.filter((o) => visible(db, id, o.events[0].actor)) : []
   const customers = can('customers') ? db.customers.filter((c) => visible(db, id, c.owner)) : []
+  const orderIds = new Set(orders.map((o) => o.id)),
+    customerIds = new Set(customers.map((c) => c.id))
   const docs = v.docs.filter(
     (d) =>
       (can(d.kind) || can('approval.decide') || (can('approval') && d.owner === id)) &&
       visible(db, id, d.owner) &&
-      (d.kind !== 'refund' || orders.some((o) => o.id === d.source)) &&
+      (d.kind !== 'refund' || orderIds.has(d.source)) &&
       (d.kind !== 'back' || v.docs.some((p) => p.id === d.source && visible(db, id, p.owner))),
   )
   const known = new Set([...docs, ...orders].map((x) => x.id))
+  const receipts = v.receipts.filter((r) => known.has(r.doc)),
+    receiptIds = new Set(receipts.map((r) => r.id))
   const scopedLogs = db.logs.filter((l) =>
     l.type === 'ship'
       ? known.has(l.source)
       : l.type === 'receive'
-        ? v.receipts.some((r) => r.id === l.source && known.has(r.doc))
+        ? receiptIds.has(l.source)
         : ['initial', 'in', 'out'].includes(l.type) || known.has(l.source),
   )
   return {
@@ -48,7 +52,7 @@ export function project(db: DB, id: string): DB {
     v2: {
       ...v,
       docs,
-      receipts: v.receipts.filter((r) => known.has(r.doc)),
+      receipts,
       messages: v.messages.filter(
         (m) =>
           m.actor === id &&
@@ -60,7 +64,7 @@ export function project(db: DB, id: string): DB {
           (a.actor === id || can('audit') || can('sessions')) &&
           (!a.source.match(/^(SO|PO|RT|TR|CT|PR)-/) || known.has(a.source)),
       ),
-      follow: v.follow.filter((f) => customers.some((c) => c.id === f.customer)),
+      follow: v.follow.filter((f) => customerIds.has(f.customer)),
     },
   }
 }

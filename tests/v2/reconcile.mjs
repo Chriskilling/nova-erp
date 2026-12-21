@@ -12,7 +12,7 @@ try {
       if (m.type() === 'error') errors.push(m.text())
     })
   await page.goto(base)
-  await page.getByText('一键体验演示账号').click()
+  await page.getByText('一键进入管理员工作台').click()
   await page.locator('canvas').first().waitFor()
   const db = await page.evaluate(() => JSON.parse(localStorage['nova.db.v1']))
   const { docs, receipts } = db.v2

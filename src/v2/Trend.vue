@@ -1,13 +1,19 @@
 <script setup lang="ts">
+import { money } from '../domain/model'
 import { computed } from 'vue'
 import Chart from '../components/Chart.vue'
 import { useApp } from '../store'
 const s = useApp(),
-  props = defineProps<{ days: string[]; series: number[][]; names: string[] }>()
+  props = defineProps<{ currency?: boolean; days: string[]; series: number[][]; names: string[] }>()
 const option = computed(() => ({
   color: [s.color, '#15ae9c'],
   animationDuration: 350,
-  tooltip: { trigger: 'axis' as const },
+  tooltip: {
+    trigger: 'axis' as const,
+    confine: true,
+    valueFormatter: (n: unknown) =>
+      props.currency ? money(Math.round(Number(n) * 100)) : Number(n).toLocaleString(),
+  },
   grid: { left: 55, right: 22, bottom: 32, top: 20 },
   xAxis: {
     type: 'category' as const,

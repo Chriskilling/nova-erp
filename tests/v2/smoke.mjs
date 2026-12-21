@@ -12,7 +12,7 @@ p.on('pageerror', (e) => errors.push(e.message)).on('console', (m) => {
 p.setDefaultTimeout(7000)
 try {
   await p.goto(base)
-  await p.getByText('一键体验演示账号').click()
+  await p.getByText('一键进入管理员工作台').click()
   for (const path of [
     ...'home dashboard products categories brands specs purchase receipts back suppliers orders dispatch refund customers inventory inventory/logs warehouses transfer counting approval inbox bulletins salesReport buyReport stockReport analysis system/users system/roles departments jobs navigation dictionary audit sessions settings'.split(
       ' ',

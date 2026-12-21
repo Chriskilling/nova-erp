@@ -1,26 +1,89 @@
-# Nova ERP 2.0
+# Nova ERP 2.1
 
-[中文](README.md) · [Portfolio & walkthrough](portfolio/v2/README.en.md) · [Acceptance](docs/v2/V2_ACCEPTANCE.md)
+[中文](README.md) · [Acceptance](docs/v2.1/ACCEPTANCE.md) · [Report](docs/v2.1/FINAL_REPORT.md) · [Changelog](CHANGELOG.md)
 
-A bilingual Vue 3 inventory and order management demo for teams operating across three warehouses. Follow a purchase from draft through approval and partial receipts, reconcile a transfer, or trace a sales return back to the original line price.
+A browser-based inventory and sales application for a fictional trading company. Follow one transaction across purchasing, warehouse operations, fulfillment and reporting using six local identities.
 
-![Workspace](portfolio/v2/screenshots/23-english.png)
+![Nova ERP workspace](docs/screenshots/v2.1/20-english.png)
 
-## Run locally
+## Workflows
 
-Use Node 22.13+ on the 22.x line, npm 10 and desktop Chrome for browser tests.
+- Products, variants, suppliers and customers with Excel validation, error correction and bulk import.
+- Partial receipts, shipments, returns, warehouse transfers, stocktakes and approval history.
+- Tasks and notifications link to filtered lists. Low stock uses total SKU balances unless a warehouse is selected.
+- Personal column layouts, density, full-screen tables, multi-page PDFs, printing, two languages and light/dark themes. [Screenshots](docs/screenshots/v2.1/)
+
+~~~mermaid
+flowchart LR
+  A[Purchase request] --> B[Approval] --> C[Partial receipts] --> D[Stock]
+  D --> E[Shipment] --> F[Completion] --> G[Sales report]
+  F --> H[Return approval] --> I[Return receipt] --> D
+  I --> G
+~~~
+
+## Architecture
+
+Vue 3, strict TypeScript, Vite, Pinia, Vue Router, Element Plus, ECharts and Axios. Dynamic routes and local projections shape the workspace. Writes validate a complete snapshot.
+
+~~~mermaid
+flowchart LR
+  UI[Vue views] --> S[Pinia and typed queries]
+  S --> A[Local Axios adapter] --> L[Web Locks and revision checks]
+  L --> C[Commands and validation] --> DB[(localStorage)]
+  DB --> P[Role projection] --> UI
+~~~
+
+## Quick start
+
+Use Node 22.x from 22.13 onward, npm 10 and a recent Chrome. Run from the repository root.
 
 ~~~sh
 npm ci
-npm run dev -- --host 127.0.0.1 --port 5192
+npm run dev -- --host 127.0.0.1 --port 5291 --strictPort
 ~~~
 
-Open [Nova ERP](http://127.0.0.1:5192/), use the demo shortcut or admin / nova2026, then select EN in the header. Switch demo users from the avatar menu. Personal settings include theme and language. Only enter fictional data.
+Open the [local app](http://127.0.0.1:5291/). Sign in with **admin / nova2026**, use the admin shortcut or choose a role. Switch users from the avatar menu.
 
-## Verify and serve
+Create a purchase as Buyer, approve as Supervisor and post two receipts as Warehouse. Create a sale as Sales, ship as Warehouse and complete or request a return as Sales. Reconcile movements and reports as Admin. Observer has limited read access.
 
-Run npm run typecheck, npm run test, npm run build and npm run preview -- --host 127.0.0.1 --port 4192. Set BASE to http://127.0.0.1:4192/ for npm run test:e2e, npm run test:phase8 and npm run test:v2. Set SCREENSHOT_DIR to a temporary directory to preserve historical artwork. Use npm run shots:v2 to regenerate the V2 gallery.
+## Local data
 
-The dist directory supports relative assets and hash navigation under / or /nova/. This project uses a local Axios adapter, Pinia and browser storage. Permissions, identity and logs are simulated. No credentials, payments or server database are required. Each origin has its own data. V1 migrations validate and back up the previous snapshot before replacing it. Existing roles may need explicit authorization. Use a fresh browser profile for the complete sample dataset. A confirmed reset replaces the active dataset. Avoid concurrent writers.
+**Fictional data only. Never enter real credentials or sensitive information.** Identities and permissions are simulated. There is no server authentication, server authorization, tenant isolation, multi-user concurrency guarantee or remote backup. Tabs in the same browser profile share storage by origin. Changing ports changes the visible data. Clearing site data removes records.
 
-V1 videos, screenshots and deployment notes remain available separately. See [implementation and limitations](docs/v2/V2_FINAL_REPORT.md).
+Only initialization and confirmed resets generate dated fixtures. V1 is backed up before migration. V2 loads directly. Admins can export a private JSON backup, compare counts, restore or reset in Settings. Standard backups omit employee phone numbers, last login and sessions. Writes require Web Locks. Browser quotas and synchronous snapshot processing limit scale.
+
+## Testing and static hosting
+
+Stop the dev server before starting preview on the same port.
+
+~~~sh
+npm run typecheck
+npm test
+npm run build
+npm run benchmark
+npm run preview -- --host 127.0.0.1 --port 5291 --strictPort
+~~~
+
+Leave preview running and use another PowerShell terminal. Browser tests use temporary contexts.
+
+~~~powershell
+$env:BASE = 'http://127.0.0.1:5291/'
+npm run test:e2e
+npm run test:phase8
+npm run test:v2
+npm run test:v21
+~~~
+
+Serve the contents of dist over HTTPS at the root or /nova/. Keep relative assets, fonts and dynamic modules together. Hash routing supports direct links such as /nova/#/orders/SO-260918. Use loopback for local HTTP previews.
+
+## Layout and roadmap
+
+- src/views, src/components and src/table contain pages, forms and tables.
+- src/domain, src/v2 and src/mock contain domain commands, workflows, validation and fixtures.
+- tests contains Vitest and Playwright checks. See the [historical documentation](docs/history/README.en.md) and [portfolio](portfolio/v2/README.en.md).
+
+Future work includes NestJS sessions, authorization, server pagination, transactional storage and backups. See [contributing](CONTRIBUTING.md).
+
+## License
+
+The repository owner has not selected a project license. Ask for permission before reuse or redistribution. Dependencies and fonts retain their respective licenses.

@@ -243,7 +243,7 @@ const result = computed(() => {
               : L('销售 / 退货', 'Sales / Returns')
         }}
       </h2>
-      <Trend
+      <Trend :currency="!stock"
         :days="result.axis"
         :series="result.series"
         :names="stock ? values('入库|出库', 'In|Out') : values('金额|退货', 'Value|Returns')"

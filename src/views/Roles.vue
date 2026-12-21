@@ -103,9 +103,7 @@ async function remove() {
       <h2>
         {{ display(active) || L('新角色', 'New role') }} ·
         {{ L('菜单与操作权限', 'Menu & action permissions')
-        }}<small>{{
-          L('仅前端演示，不提供安全控制', 'Front-end demo only. No security enforcement.')
-        }}</small>
+        }}
       </h2>
       <div class="role-summary">
         {{ menus.filter((p) => has(p)).length }} {{ L('个菜单', 'menus') }} ·

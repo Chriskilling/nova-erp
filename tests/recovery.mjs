@@ -44,7 +44,7 @@ const submit = async (q) => {
 }
 try {
   await p.goto(base)
-  await tx('一键体验演示账号').waitFor({ timeout: 25000 })
+  await tx('一键进入管理员工作台').waitFor({ timeout: 25000 })
   await at('input').first().fill('admin')
   await at('input').last().fill('nova2026')
   await click('登录')
@@ -179,9 +179,9 @@ try {
   await click('重试')
   await wait(300)
   assert.equal(await p.evaluate(() => localStorage.getItem('nova.db.v1')), '{broken')
-  await click('恢复演示数据')
+  await click('重置体验数据')
   await confirm()
-  await tx('一键体验演示账号').waitFor()
+  await tx('一键进入管理员工作台').waitFor()
   assert.equal((await db()).products.length, 150)
   assert.deepEqual(errors, [])
   console.log('Malformed storage and confirmed recovery passed')

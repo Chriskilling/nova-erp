@@ -2,7 +2,7 @@ import { onActivated, onDeactivated, onUnmounted } from 'vue'
 import { L } from './locales'
 // One guard covers route changes, identity switches and browser reloads.
 const pending = new Set<() => boolean>()
-const hasChanges = () => Array.from(pending).some((fn) => fn())
+export const hasChanges = () => Array.from(pending).some((fn) => fn())
 function unload(event: BeforeUnloadEvent) {
   if (hasChanges()) {
     event.preventDefault()

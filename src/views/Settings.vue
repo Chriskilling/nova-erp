@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DataManagement from '../components/DataManagement.vue'
 import { date } from '../domain/model'
 import { actionLabel } from '../v2/grid'
 import { useUnsaved } from '../unsaved'
@@ -23,7 +24,8 @@ onDeactivated(() => (user.value = { ...s.user! }))
       <h2>{{ L('个人资料', 'Profile') }}</h2>
       <p>
         {{ s.db.v2?.books.departments.find((x) => x.id === user.dept)?.name }} ·
-        {{ s.db.v2?.books.jobs.find((x) => x.id === user.job)?.name }} · {{ s.role?.name }}　{{
+        {{ s.db.v2?.books.jobs.find((x) => x.id === user.job)?.name }} ·
+        {{ T(user.roleId) === user.roleId ? s.role?.name : T(user.roleId) }}　{{
           L('上次登录', 'Last login')
         }}
         {{ user.last ? date(user.last) : '—' }}
@@ -38,9 +40,9 @@ onDeactivated(() => (user.value = { ...s.user! }))
           {{ actionLabel(x.action) }} {{ date(x.time) }}
         </div>
       </details>
-      <form class="fields" @submit.prevent="s.run('settings', user)">
+      <form class="fields" @submit.prevent="s.actions.profile(user)">
         <label
-          >{{ L('演示昵称', 'Demo nickname')
+          >{{ L('用户昵称', 'Display name')
           }}<input v-model.trim="user.name" maxlength="24" required name="nickname"
         /></label>
         <div>
@@ -90,13 +92,14 @@ onDeactivated(() => (user.value = { ...s.user! }))
         >
       </div>
     </section>
+    <DataManagement v-if="s.can('settings.reset')" />
     <section class="panel" v-if="s.can('settings.reset')">
       <h2>{{ T('reset') }}</h2>
       <div class="pref">
         {{
           L(
-            '仅操作当前浏览器中的演示数据，覆盖后无法撤销。',
-            'Local demo only. Overwrites changes permanently.',
+            '仅操作当前浏览器中的体验数据，覆盖后无法撤销。',
+            'Local sandbox only. Overwrites changes permanently.',
           )
         }}<PB code="settings.reset" type="danger" plain @click="s.reset">{{ T('reset') }}</PB>
       </div>

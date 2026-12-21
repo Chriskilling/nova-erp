@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {queries} from '../services'
 import { ref, watch, computed, defineAsyncComponent } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
@@ -20,11 +21,11 @@ const s = useApp(),
   route = useRoute(),
   router = useRouter()
 const o = computed(() =>
-  route.meta.page === 'orders' ? s.db.orders.find((x) => x.id === route.params.id) : undefined,
+  route.meta.page === 'orders' ? queries.order(s.db,route.params.id) : undefined,
 )
 const c = computed(() =>
   route.meta.page === 'customers'
-    ? s.db.customers.find((x) => x.id === route.params.id)
+    ? queries.customer(s.db,route.params.id)
     : undefined,
 )
 const list = computed(() => s.db.orders.filter((x) => x.customerId === c.value?.id))

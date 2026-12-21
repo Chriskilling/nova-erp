@@ -43,7 +43,7 @@ async function setup(w, h, scale) {
     wait = (n) => p.waitForTimeout(n),
     click = (t) => p.getByText(t, { exact: true }).last().click()
   await p.goto(base)
-  await click('一键体验演示账号')
+  await click('一键进入管理员工作台')
   await a('canvas').first().waitFor()
   async function go(path) {
     await p.goto(base + '#/' + path)

@@ -98,8 +98,13 @@ function saved(k: string) {
 function reset() {
   kind.value = status.value = actor.value = from.value = to.value = ''
 }
+const ledgerKey = ref(0)
 function init() {
   if (r.name !== page) return
+  if (r.query.status || r.query.tab) {
+    reset()
+    ledgerKey.value++
+  }
   if (r.query.status) status.value = String(r.query.status)
   if (r.query.tab === 'review' && s.can('approval.decide')) tab.value = 'review'
   if (r.query.new && !center && s.can(page + '.create')) open()
@@ -149,13 +154,13 @@ init()
       </button></template
     >
   </div>
-  <Ledger :name="page" :rows="rows" :labels="labels" :width="108" @reset="reset">
+  <Ledger :key="ledgerKey" :name="page" :rows="rows" :labels="labels" :width="108" @reset="reset">
     <template #filters>
       <select v-if="center" v-model="kind">
         <option value="">{{ L('全部类型', 'All types') }}</option>
         <option v-for="k in kinds" :key="k" :value="k">{{ T(k) }}</option>
       </select>
-      <select v-model="status">
+      <select :aria-label="L('状态', 'Status')" v-model="status">
         <option value="">{{ L('全部状态', 'All statuses') }}</option>
         <option v-if="page === 'purchase'" value="ready">
           {{ L('待收货', 'To receive') }}
@@ -178,7 +183,7 @@ init()
           {{ T(x) }}
         </option>
       </select>
-      <select v-model="actor">
+      <select :aria-label="L('发起人', 'Owner')" v-model="actor">
         <option value="">{{ L('全部发起人', 'All owners') }}</option>
         <option v-for="u in s.db.users" :key="u.id" :value="u.id">
           {{ u.name }}

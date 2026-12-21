@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import { queries } from '../services'
 import { computed, ref, onActivated } from 'vue'
 import { Tickets, Box, Van, Warning, Message, RefreshLeft } from '@element-plus/icons-vue'
 import { useApp } from '../store'
-import { date, stats, day, paths, type Page } from '../domain/model'
+import { date, day, paths, type Page } from '../domain/model'
 import { T, L } from '../locales'
 import { actionLabel } from './grid'
 import Trend from './Trend.vue'
@@ -14,11 +15,7 @@ const s = useApp(),
 const now = ref(new Date()),
   h = computed(() => (now.value.getUTCHours() + 8) % 24)
 onActivated(() => (now.value = new Date()))
-const pending = computed(() =>
-  v.value.docs.filter(
-    (d) => d.approval === 'review' && d.owner !== s.actor && s.can('approval.decide'),
-  ),
-)
+const pending = computed(() => (s.can('approval.decide') ? queries.pending(s.db, s.actor) : []))
 const cards = computed(() =>
   [
     {
@@ -65,7 +62,7 @@ const cards = computed(() =>
       key: 'inbox',
       icon: Message,
       label: L('未读消息', 'Unread'),
-      n: v.value.messages.filter((x) => !x.read).length,
+      n: queries.unread(s.db).length,
       url: '/inbox?status=unread',
     },
   ].filter((x) => s.can(x.key)),
@@ -118,7 +115,7 @@ function clear() {
   recent.value = []
 }
 const sales = computed(() => s.can('orders') && s.can('dashboard')),
-  d = computed(() => stats(s.db, days.value))
+  d = computed(() => queries.overview(s.db, days.value))
 const dates = computed(() =>
   d.value.trend.map((_, i) => date(d.value.start + i * day).slice(5, 10)),
 )
@@ -147,7 +144,7 @@ const show = ref(false)
             : h < 18
               ? L('下午好', 'Good afternoon')
               : L('晚上好', 'Good evening')
-        }}，{{ u.name }}
+        }}{{ L('，', ', ') }}{{ u.name }}
       </h1>
       <small
         >{{ date(now.getTime()).slice(0, 10) }}　 /　{{
@@ -170,8 +167,11 @@ const show = ref(false)
   </div>
   <section class="panel" v-if="shortcuts.length">
     <div class="vbar" style="margin: 0">
-      <b>{{ L('快捷新建', 'Quick create') }}</b
-      ><router-link class="vbtn" v-for="x in shortcuts" :key="x.key" :to="x.url"
+      <b>{{ L('快捷新建', 'Quick create') }}</b><router-link
+        class="vbtn"
+        v-for="x in shortcuts"
+        :key="x.key"
+        :to="x.url"
         >＋ {{ x.label }}</router-link
       >
     </div>
@@ -191,6 +191,7 @@ const show = ref(false)
         >
       </div>
       <Trend
+        :currency="sales"
         :days="dates"
         :series="[values]"
         :names="[sales ? L('销售额', 'Revenue') : L('数量', 'Count')]"
@@ -238,7 +239,11 @@ const show = ref(false)
         {{ L('最近访问', 'Recent pages') }}
         <button class="vbtn" v-if="recent.length" @click="clear">{{ L('清空', 'Clear') }}</button>
       </h2>
-      <router-link class="vbtn" v-for="x in recent" :key="x" :to="paths[x]">{{ T(x) }}</router-link
+      <small v-if="!recent.length">{{
+        L('访问业务页面后可在这里快速返回', 'Open a page to add it here')
+      }}</small><router-link class="vbtn" v-for="x in recent" :key="x" :to="paths[x]">{{
+        T(x)
+      }}</router-link
       ><small v-if="!recent.length">—</small>
     </section>
   </div>

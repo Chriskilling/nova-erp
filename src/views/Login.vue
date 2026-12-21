@@ -2,20 +2,20 @@
 import { ref } from 'vue'
 import { User, Lock, Right } from '@element-plus/icons-vue'
 import { useApp } from '../store'
-import { L } from '../locales'
+import { L, T } from '../locales'
 import Appearance from '../components/Appearance.vue'
+import { auth, credentials, abilities, position } from '../auth'
 const s = useApp(),
   account = ref(''),
   pass = ref(''),
-  error = ref(false)
-function enter(quick = false) {
-  if (quick || (account.value.trim() === 'admin' && pass.value === 'nova2026')) s.login('admin')
-  else {
-    error.value = true
-    document
-      .querySelectorAll<HTMLInputElement>('.signin input')
-      [account.value.trim() === 'admin' ? 1 : 0]?.focus()
-  }
+  error = ref<ReturnType<typeof auth.match>>(),
+  choosing = ref(false)
+function enter() {
+  error.value = auth.match(account.value, pass.value)
+  if (!error.value) return s.login(credentials.name)
+  document
+    .querySelectorAll<HTMLInputElement>('.signin input')
+    [error.value === 'account' ? 0 : 1]?.focus()
 }
 </script>
 <template>
@@ -90,43 +90,85 @@ function enter(quick = false) {
         <h1>{{ L('欢迎回来', 'Welcome back') }}</h1>
         <p>{{ L('登录你的 Nova ERP 工作台', 'Sign in to your Nova ERP workspace') }}</p>
         <label
-          >{{ L('演示账号', 'Demo account')
+          >{{ L('用户名', 'Username')
           }}<el-input
             v-model="account"
-            :aria-invalid="error && account.trim() !== 'admin'"
-            @input="error = false"
+            :aria-invalid="error === 'account'"
+            @input="error = undefined"
             :prefix-icon="User"
-            placeholder="admin"
+            :placeholder="credentials.name"
+            autofocus
             autocomplete="off"
         /></label>
         <label
-          >{{ L('演示密码', 'Demo password')
+          >{{ L('密码', 'Password')
           }}<el-input
             v-model="pass"
-            :aria-invalid="error && pass !== 'nova2026'"
-            @input="error = false"
+            :aria-invalid="error === 'password'"
+            @input="error = undefined"
             type="password"
             show-password
             :prefix-icon="Lock"
-            placeholder="nova2026"
+            :placeholder="credentials.password"
             autocomplete="off"
         /></label>
-        <p v-if="error" class="danger">
-          {{ L('请填写正确的演示账号和密码', 'Enter the demo account and password') }}
+        <p v-if="error" class="danger" role="alert">
+          {{ L('用户名或密码错误，请重新输入', 'Incorrect username or password. Try again.') }}
         </p>
-        <el-button type="primary" native-type="submit"
+        <el-button type="primary" :loading="s.busy" native-type="submit"
           >{{ L('登录', 'Sign in') }}<el-icon><Right /></el-icon
         ></el-button>
         <el-divider>{{ L('或', 'OR') }}</el-divider>
-        <el-button plain type="primary" @click="enter(true)">{{
-          L('一键体验演示账号', 'Explore demo')
+        <el-button plain type="primary" :disabled="s.busy" @click="choosing = true">{{
+          L('快速体验', 'Explore by role')
         }}</el-button>
         <div class="notice">
-          admin &nbsp; / &nbsp; nova2026<br />{{
-            L('仅供演示，请勿输入真实凭证。', 'Demo only. Never enter real credentials.')
+          <button
+            type="button"
+            class="direct"
+            :disabled="s.busy"
+            @click="s.login(credentials.name)"
+          >
+            {{ L('一键进入管理员工作台', 'Open admin workspace') }}
+          </button>
+          <div>{{ credentials.name }}　/　{{ credentials.password }}</div>
+          {{
+            L(
+              '当前为产品体验环境，数据仅保存在当前浏览器。请勿使用真实密码或录入敏感业务资料。',
+              'This is a local product sandbox. Data stays in this browser. Do not enter real credentials or sensitive information.',
+            )
           }}
         </div>
       </form>
+      <el-dialog
+        v-model="choosing"
+        width="min(850px,94vw)"
+        :title="L('选择体验身份', 'Choose a role')"
+        class="identity"
+        destroy-on-close
+      >
+        <div class="identities">
+          <article v-for="u in auth.choices(s.db)" :key="u.id">
+            <b :class="'avatar a' + u.avatar">{{ u.name[0] }}</b>
+            <strong
+              >{{ u.name }} ·
+              {{
+                u.roleId === 'admin'
+                  ? L('系统管理员', 'Administrator')
+                  : u.roleId === 'chief'
+                    ? L('审批主管', 'Approver')
+                    : T(u.roleId) === u.roleId
+                      ? s.db.roles.find((r) => r.id === u.roleId)?.name
+                      : T(u.roleId)
+              }}</strong
+            >
+            <small>{{ position(s.db, u) }}</small><span>{{ abilities(s.db, u) }}</span>
+            <el-button type="primary" plain :disabled="s.busy" @click="s.login(u.id)"
+              >{{ L('进入系统', 'Enter workspace') }} →</el-button
+            >
+          </article>
+        </div>
+      </el-dialog>
     </section>
   </div>
 </template>

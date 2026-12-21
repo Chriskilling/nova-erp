@@ -152,6 +152,8 @@ export interface Movement {
   reason: string
 }
 export interface DB {
+  revision?: string
+  updatedAt?: number
   v2?: Extension
   products: Product[]
   customers: Customer[]
