@@ -3,7 +3,7 @@ import { readFileSync, mkdirSync } from 'node:fs'
 import assert from 'node:assert/strict'
 const base = process.env.BASE || 'http://localhost:5291/',
   dir = 'docs/screenshots/v2.1/'
-const browser = await chromium.launch({ channel: 'chrome' }),
+const browser = await chromium.launch({ channel: process.env.CHANNEL || 'chrome', executablePath:process.env.BROWSER_PATH }),
   p = await browser.newPage({ viewport: { width: 1440, height: 900 } }),
   errors = []
 p.on('pageerror', (e) => errors.push(e.message))
@@ -46,7 +46,7 @@ const close = async () => {
 }
 try {
   await p.goto(base)
-  await txt('快速体验').waitFor()
+  await txt('选择体验角色').waitFor()
   await shot('01-login')
   for (const [width, height] of [
     [768, 1024],
@@ -57,7 +57,7 @@ try {
     [2048, 1016],
   ]) {
     await p.setViewportSize({ width, height })
-    await click('快速体验')
+    await click('选择体验角色')
     await wait(350)
     assert.equal(await at('.identities article').count(), 6)
     assert(await at('.identities').evaluate((n) => n.scrollWidth <= n.clientWidth + 1))
@@ -65,10 +65,10 @@ try {
   }
   await p.setViewportSize({ width: 1440, height: 900 })
   await click('EN')
-  await txt('Explore by role').waitFor()
+  await txt('Choose a role').waitFor()
   assert.match(await at('.notice').innerText(), /sandbox/)
   await click('中文')
-  await click('快速体验')
+  await click('选择体验角色')
   await shot('02-role-selection')
   await at('.identities article').filter({ hasText: '观察员' }).getByRole('button').click()
   await at('.profile').waitFor()
@@ -168,7 +168,7 @@ try {
   await input.setInputFiles(file)
   await click('确认恢复')
   await at('.el-message-box .el-button--primary').click()
-  await txt('快速体验').waitFor()
+  await txt('选择体验角色').waitFor()
   const restored = await db()
   assert.equal(restored.users[0].name, archive.payload.users[0].name)
   assert.deepEqual(restored.orders, archive.payload.orders)
@@ -180,7 +180,7 @@ try {
     localStorage['nova.session.v1'] = 'sales'
   })
   await p.reload()
-  await click('快速体验')
+  await click('选择体验角色')
   assert.equal(await at('.identities article').count(), 5)
   assert.equal(await at('.identities article').filter({ hasText: '周宁' }).count(), 0)
   assert.deepEqual(errors, [])

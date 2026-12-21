@@ -2,7 +2,7 @@ import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 const base = process.env.BASE || 'http://localhost:5291/'
-const browser = await chromium.launch({ channel: 'chrome' })
+const browser = await chromium.launch({ channel: process.env.CHANNEL || 'chrome', executablePath:process.env.BROWSER_PATH })
 const p = await browser.newPage(),
   errors = []
 p.setDefaultTimeout(8000)
@@ -21,7 +21,7 @@ const restore = async () => {
 }
 try {
   await p.goto(base)
-  await button('一键进入管理员工作台').click()
+  await button('立即体验系统').click()
   await p.locator('canvas').first().waitFor()
   await p.goto(base + '#/settings')
   const input = p.locator('.data-tools input[type=file]')
@@ -60,12 +60,12 @@ try {
   assert.equal(readFileSync(original, 'utf8'), '{bad')
   await input.setInputFiles(backup)
   await restore()
-  await button('快速体验').waitFor()
+  await button('选择体验角色').waitFor()
   assert.deepEqual(JSON.parse(await raw()).orders, JSON.parse(before).orders)
   const restored = await raw()
   await p.addInitScript(() => Object.defineProperty(navigator, 'locks', { value: undefined }))
   await p.reload()
-  await button('一键进入管理员工作台').click()
+  await button('立即体验系统').click()
   await p.getByText(/安全写入锁不可用/).waitFor()
   assert.equal(await raw(), restored)
   assert.deepEqual(errors, [])

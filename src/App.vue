@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {lowStock} from './domain/model'
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import zh from 'element-plus/es/locale/lang/zh-cn'
 import en from 'element-plus/es/locale/lang/en'
@@ -29,12 +30,15 @@ import { useApp } from './store'
 import { L, T } from './locales'
 import { available } from './router'
 import { confirmDiscard } from './unsaved'
+import {sandbox} from './publicConfig'
 import Login from './views/Login.vue'
 import Appearance from './components/Appearance.vue'
 import Workspace from './v2/Workspace.vue'
 import './v2/ui.scss'
+import './polish.scss'
 import { defineAsyncComponent } from 'vue'
 import { version, position } from './auth'
+const Guide=defineAsyncComponent(()=>import('./components/Guide.vue'))
 const About = defineAsyncComponent(() => import('./components/About.vue')),
   DataManagement = defineAsyncComponent(() => import('./components/DataManagement.vue')),
   about = ref(false)
@@ -107,7 +111,7 @@ const drawer = ref(false),
   width = ref(innerWidth)
 const collapsed = computed(() => width.value >= 1024 && s.compact)
 const low = computed(() =>
-  s.can('inventory') ? s.db.products.filter((p) => p.stock <= p.threshold).length : 0,
+  s.can('inventory') ? s.db.products.filter((p) => lowStock(p)).length : 0,
 )
 const pending = computed(() =>
   s.can('orders') ? s.db.orders.filter((o) => o.status === 'pending').length : 0,
@@ -293,14 +297,15 @@ watch(
                 <el-dropdown-item v-if="s.can('settings')" @click="go('/settings')">{{
                   L('个人中心', 'Profile')
                 }}</el-dropdown-item>
-                <el-dropdown-item @click="about = true">{{
+                <el-dropdown-item v-if="sandbox" @click="s.guide=true">{{L('体验指南','Quick tour')}}</el-dropdown-item><el-dropdown-item @click="about = true">{{
                   L('关于系统', 'About')
                 }}</el-dropdown-item>
-                <el-dropdown-item disabled divided>{{
+                <el-dropdown-item @click="go('/showcase')">{{L('产品介绍','Product overview')}}</el-dropdown-item>
+                <el-dropdown-item v-if="sandbox" disabled divided>{{
                   L('切换用户', 'Switch user')
                 }}</el-dropdown-item>
                 <el-dropdown-item
-                  v-for="u in s.db.users.filter((u) => u.active)"
+                  v-for="u in sandbox?s.db.users.filter((u) => u.active):[]"
                   :key="u.id"
                   :disabled="u.id === s.actor"
                   @click="confirmDiscard() && s.login(u.id)"
@@ -325,7 +330,7 @@ watch(
             ></el-dropdown
           >
         </header>
-        <About v-if="about" v-model="about" /><Workspace
+        <Guide v-if="sandbox&&s.guide"/><About v-if="about" v-model="about" /><Workspace
           :key="s.epoch + s.actor + JSON.stringify(s.role)"
         />
       </div>

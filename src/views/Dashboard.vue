@@ -47,7 +47,7 @@ const cards = computed(() => [
   },
   {
     title: L('订单数量', 'Orders'),
-    value: d.value.recent.length,
+    value: d.value.recent.length.toLocaleString(),
     icon: Tickets,
     key: 'orders',
     note: L('期间新建', 'Created in period'),
@@ -63,7 +63,7 @@ const cards = computed(() => [
   },
   {
     title: L('客户数量', 'Customers'),
-    value: s.db.customers.length,
+    value: s.db.customers.length.toLocaleString(),
     icon: User,
     key: 'customers',
     note: L('当前客户总数', 'Current total'),
@@ -77,7 +77,7 @@ const cards = computed(() => [
 const text = computed(() => (s.dark ? '#aab8cb' : '#64748b'))
 const line = computed(() => ({
   color: colors.value,
-  tooltip: { trigger: 'axis', valueFormatter: (n: number) => money(n * 100) },
+  tooltip: { confine:true,trigger: 'axis', valueFormatter: (n: number) => money(n * 100) },
   grid: { left: 6, right: 16, top: 16, bottom: 8, containLabel: true },
   xAxis: {
     type: 'category',
@@ -120,7 +120,7 @@ const line = computed(() => ({
 }))
 const pie = computed(() => ({
   color: colors.value,
-  tooltip: { valueFormatter: money },
+  tooltip: { confine:true,valueFormatter: money },
   series: [
     {
       type: 'pie',

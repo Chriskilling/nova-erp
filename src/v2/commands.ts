@@ -1,3 +1,4 @@
+import {lowStock} from '../domain/model'
 import { businessError } from '../errors'
 import { check, mutate } from '../domain/commands'
 import { type DB, type User, localId } from '../domain/model'
@@ -36,7 +37,7 @@ export function notify(
         time,
       })
 }
-function master(db: DB, b: Book, op: string, r: RecordRow) {
+function master(db: DB, b: Book, op: string, r: RecordRow,time:number) {
   const v = db.v2!,
     rows = v.books[b],
     old = rows.find((i) => i.id === r.id)
@@ -103,13 +104,13 @@ function master(db: DB, b: Book, op: string, r: RecordRow) {
       id = p.parent
     }
   }
-  if (b === 'bulletins' && r.active && !old?.active) r.created = Date.now()
+  if (b === 'bulletins' && r.active && !old?.active) r.created = time
   if (old) Object.assign(old, r)
-  else rows.unshift({ ...r, id: number(b.slice(0, 2).toUpperCase()), created: Date.now() })
+  else rows.unshift({ ...r, id: number(b.slice(0, 2).toUpperCase()), created: time })
   if (b === 'bulletins') {
     v.messages = v.messages.filter((m) => m.source !== r.id || m.page !== 'bulletins')
     const x = old || rows[0]
-    if (x.active) notify(db, b, b, x.id, x.name, () => true)
+    if (x.active) notify(db, b, b, x.id, x.name, () => true,time)
   }
 }
 export function perform(
@@ -156,7 +157,7 @@ export function perform(
       )
   } else if (books.some((b) => b === scope)) {
     const row = payload as RecordRow
-    master(db, scope as Book, op, row)
+    master(db, scope as Book, op, row,time)
     source = row.code
   } else if (action === 'inbox.read') {
     const ids = new Set(
@@ -292,7 +293,7 @@ export function perform(
     if (
       !['transferIn', 'transferOut'].includes(l.type) &&
       p.stock - l.delta > p.threshold &&
-      p.stock <= p.threshold
+      lowStock(p)
     )
       notify(db, 'inventory', 'low', p.sku, l.warehouse!, () => true, time)
   }

@@ -104,13 +104,13 @@ export function seed(now = Date.now(), expanded = false): DB {
         ['科技', '商贸', '设计', '零售', '实业', '网络', '文化', '供应链'][Math.floor(i / 10)],
       phone: '1000000' + (1000 + i),
       email: 'contact' + i + '@example.invalid',
-      createdAt: now - 110 * day,
+      createdAt: now - (110+(i*17)%550) * day,
     })
   for (let i = 0; i < (expanded ? 320 : 180); i++) {
     const p = db.products[i >= 180 ? 60 + ((i * 7) % 90) : i % 3 ? (i * 7) % 17 : (i * 13) % 60],
       c = db.customers[(i * 7) % db.customers.length],
       qty = 2 + ((i * 17 + i * i) % 13),
-      t = now - (i * (expanded ? 0.3 : 0.49) + 0.01) * day
+      t = now - (i===0?0:(i * (expanded ? 0.3 : 0.49) + 0.01) * day)
     const status =
         i >= 180
           ? 'done'

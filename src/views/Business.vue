@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {lowStock,stockState} from '../domain/model'
 import ProductInfo from '../v2/ProductInfo.vue'
 import { businessRows, initial } from '../services'
 import { day, today } from '../domain/model'
@@ -399,7 +400,7 @@ onDeactivated(() => {
       :selectable="goods && (s.can('products.delete') || s.can('products.edit'))"
       v-model:selected="selected"
       :action-width="
-        logs ? 0 : orders ? (s.can('orders.ship') ? 305 : 240) : inv ? 215 : customers ? 188 : 154
+        logs ? 0 : orders ? 220 : inv ? 215 : customers ? 188 : 154
       "
       :loading="loading"
       @refresh="refresh"
@@ -445,8 +446,8 @@ onDeactivated(() => {
         </div>
         <b
           v-else-if="column.key === 'stock' && 'stock' in row"
-          :class="{ 'stock-alert': row.stock <= row.threshold }"
-          >{{ row.stock }}</b
+          :class="{ 'stock-alert': lowStock(row) }"
+          >{{row.stock.toLocaleString()}}<small v-if="goods" :class="'availability '+stockState(row)">{{stockState(row)==='empty'?L('已缺货','Out of stock'):lowStock(row)?L('库存不足','Low stock'):L('正常','In stock')}}</small></b
         >
         <span
           v-else-if="column.key === 'state' && 'stock' in row"
@@ -458,7 +459,7 @@ onDeactivated(() => {
                 : ''
               : !row.stock
                 ? 'danger'
-                : row.stock <= row.threshold
+                : lowStock(row)
                   ? 'pending'
                   : 'done'
           "
@@ -470,7 +471,7 @@ onDeactivated(() => {
                 : L('下架', 'Offline')
               : !row.stock
                 ? L('缺货', 'Out')
-                : row.stock <= row.threshold
+                : lowStock(row)
                   ? L('库存预警', 'Low stock')
                   : L('正常', 'Normal')
           }}
@@ -516,7 +517,7 @@ onDeactivated(() => {
             >{{ T(a) }}</PB
           >
           <router-link
-            v-if="s.can('purchase.create') && row.stock <= row.threshold"
+            v-if="s.can('purchase.create') && lowStock(row)"
             :to="{ path: '/purchase', query: { new: 1, sku: row.id, wh: filter.wh || 'SZ' } }"
             >{{ L('采购', 'Buy') }}</router-link
           >
@@ -533,16 +534,15 @@ onDeactivated(() => {
           L('详情', 'Details')
         }}</router-link>
         <template v-if="orders && 'lines' in row">
-          <el-button
-            v-if="s.can('orders.print') || s.can('orders.pdf')"
-            link
-            type="primary"
-            @click="preview = row"
-            >{{ L('打印预览', 'Preview') }}</el-button
-          >
+          <el-dropdown trigger="click" v-if="s.can('orders.print')||s.can('orders.pdf')||(row.status==='pending'&&s.can('orders.cancel'))">
+          <button class="more-order">{{L('更多','More')}} ▾</button>
+          <template #dropdown><el-dropdown-menu>
+          <el-dropdown-item v-if="s.can('orders.print')||s.can('orders.pdf')" @click="preview=row">{{L('打印预览','Preview')}}</el-dropdown-item>
+          <el-dropdown-item v-if="row.status==='pending'&&s.can('orders.cancel')" @click="change(row,'cancel')"><span class="danger">{{T('cancel')}}</span></el-dropdown-item>
+          </el-dropdown-menu></template></el-dropdown>
           <PB
             v-for="a in row.status === 'pending'
-              ? ['ship', 'cancel']
+              ? ['ship']
               : row.status === 'shipped'
                 ? ['complete']
                 : []"

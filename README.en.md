@@ -1,17 +1,21 @@
-# Nova ERP 2.1
+# Nova ERP 2.2
 
-[中文](README.md) · [Acceptance](docs/v2.1/ACCEPTANCE.md) · [Report](docs/v2.1/FINAL_REPORT.md) · [Changelog](CHANGELOG.md)
+[中文](README.md) · [Acceptance](docs/v2.2/ACCEPTANCE.md) · [Report](docs/v2.2/FINAL_REPORT.md) · [Changelog](CHANGELOG.md)
 
 A browser-based inventory and sales application for a fictional trading company. Follow one transaction across purchasing, warehouse operations, fulfillment and reporting using six local identities.
 
-![Nova ERP workspace](docs/screenshots/v2.1/20-english.png)
+![Nova ERP workspace](docs/screenshots/v2.2/19-english-dashboard.png)
+
+[Local showcase](http://127.0.0.1:5291/#/showcase?lang=en) · [Walkthrough](portfolio/video/nova-v2.2.mp4) · [Deployment](docs/v2.2/DEPLOYMENT.md) · [Backend integration](docs/v2.2/BACKEND_INTEGRATION.md)
+
+The local links require the server below. No public deployment is claimed. Open **Quick tour** on the workspace to explore the overview, purchasing or fulfillment. For a direct English sign-in, use [this link](http://127.0.0.1:5291/#/login?lang=en). Set VITE_PUBLIC_SITE_URL after deployment. See .env.example for public configuration. Use BROWSER_PATH for a custom Chrome executable.
 
 ## Workflows
 
 - Products, variants, suppliers and customers with Excel validation, error correction and bulk import.
 - Partial receipts, shipments, returns, warehouse transfers, stocktakes and approval history.
 - Tasks and notifications link to filtered lists. Low stock uses total SKU balances unless a warehouse is selected.
-- Personal column layouts, density, full-screen tables, multi-page PDFs, printing, two languages and light/dark themes. [Screenshots](docs/screenshots/v2.1/)
+- Personal column layouts, density, full-screen tables, multi-page PDFs, printing, two languages and light/dark themes. [Screenshots](docs/screenshots/v2.2/)
 
 ~~~mermaid
 flowchart LR
@@ -35,7 +39,7 @@ flowchart LR
 
 ## Quick start
 
-Use Node 22.x from 22.13 onward, npm 10 and a recent Chrome. Run from the repository root.
+Use Node 22.x from 22.23 onward, npm 10 and a recent Chrome. Run from the repository root.
 
 ~~~sh
 npm ci
@@ -72,6 +76,8 @@ npm run test:e2e
 npm run test:phase8
 npm run test:v2
 npm run test:v21
+npm run test:v22
+npm run shots:v22
 ~~~
 
 Serve the contents of dist over HTTPS at the root or /nova/. Keep relative assets, fonts and dynamic modules together. Hash routing supports direct links such as /nova/#/orders/SO-260918. Use loopback for local HTTP previews.
@@ -82,7 +88,7 @@ Serve the contents of dist over HTTPS at the root or /nova/. Keep relative asset
 - src/domain, src/v2 and src/mock contain domain commands, workflows, validation and fixtures.
 - tests contains Vitest and Playwright checks. See the [historical documentation](docs/history/README.en.md) and [portfolio](portfolio/v2/README.en.md).
 
-Future work includes NestJS sessions, authorization, server pagination, transactional storage and backups. See [contributing](CONTRIBUTING.md).
+Future work includes Spring Boot sessions, authorization, server pagination, transactional storage and backups. See [contributing](CONTRIBUTING.md).
 
 ## License
 

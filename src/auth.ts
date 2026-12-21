@@ -2,7 +2,7 @@ import type { DB, User } from './domain/model'
 import { L, T } from './locales'
 import { Fault } from './errors'
 const session = 'nova.session.v1'
-export const version = '2.1'
+export {version} from './publicConfig'
 export const credentials = { name: 'admin', password: 'nova2026' }
 const identities = ['admin', 'buyer', 'sales', 'warehouse', 'chief', 'observer']
 export function enabled(db: DB, id: string) {

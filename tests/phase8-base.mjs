@@ -6,7 +6,7 @@ export const dir = (process.env.SCREENSHOT_DIR || '.temp/v2/phase8')+'/'
 mkdirSync('.temp/phase8', { recursive: true })
 mkdirSync(dir, { recursive: true })
 export async function scenario(run, width = 1440, height = 900) {
-  const browser = await chromium.launch({ channel: process.env.CHANNEL || 'chrome' })
+  const browser = await chromium.launch({ channel: process.env.CHANNEL || 'chrome', executablePath:process.env.BROWSER_PATH })
   const p = await browser.newPage({ viewport: { width, height }, acceptDownloads: true })
   const errors = []
   p.on('pageerror', (e) => {
@@ -38,7 +38,7 @@ export async function scenario(run, width = 1440, height = 900) {
   const db = () => p.evaluate(() => JSON.parse(localStorage.getItem('nova.db.v1')))
   try {
     await p.goto(base)
-    await click('一键进入管理员工作台')
+    await click('立即体验系统')
     await at('canvas').first().waitFor()
     await run({ p, at, txt, click, wait, shot, go, db })
     assert.deepEqual(errors, [])

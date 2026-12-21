@@ -3,7 +3,7 @@ import { expand } from './stress.mjs'
 import { chromium } from 'playwright-core'
 import { preview } from 'vite'
 import assert from 'node:assert/strict'
-const browser = await chromium.launch({ channel: 'chrome' })
+const browser = await chromium.launch({ channel: process.env.CHANNEL || 'chrome', executablePath:process.env.BROWSER_PATH })
 const median = (values) => Math.round(values.sort((a, b) => a - b)[Math.floor(values.length / 2)])
 let previous
 try {
@@ -33,7 +33,7 @@ try {
         }
         if (old) previous = await p.evaluate(() => localStorage.getItem('nova.db.v1'))
         await p
-          .getByText(old ? '一键体验演示账号' : '一键进入管理员工作台', { exact: true })
+          .getByText(/^(一键体验演示账号|一键进入管理员工作台|立即体验系统)$/, { exact: true })
           .click()
         await p.locator('.vstat').first().waitFor()
         const reload = performance.now()

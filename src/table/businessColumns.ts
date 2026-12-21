@@ -1,3 +1,4 @@
+import {lowStock} from '../domain/model'
 import { date, money, type Product, type Customer, type Order, type Page } from '../domain/model'
 import { L, T, cats } from '../locales'
 import type { Column } from './config'
@@ -109,7 +110,7 @@ export function businessColumns(scope: Page): Column<Entry>[] {
             ? +r.active
             : r.stock === 0
               ? 0
-              : r.stock <= r.threshold
+              : lowStock(r)
                 ? 1
                 : 2
           : 0,

@@ -162,6 +162,8 @@ export interface DB {
   users: User[]
   roles: Role[]
 }
+export function lowStock(p:Pick<Product,'stock'|'threshold'>,units=p.stock){return units<=p.threshold}
+export function stockState(p:Pick<Product,'stock'|'threshold'>){return p.stock===0?'empty':lowStock(p)?'low':'normal'}
 export const money = (fen: number) =>
   '¥' + (fen / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 export const day = 86400000
@@ -197,7 +199,7 @@ export function stats(db: DB, days: number, now = Date.now()) {
     total: trend.reduce((a, b) => a + b, 0),
     recent,
     top: [...top.values()].sort((a, b) => b.qty - a.qty).slice(0, 5),
-    low: db.products.filter((p) => p.stock <= p.threshold).sort((a, b) => a.stock - b.stock),
+    low: db.products.filter((p) => lowStock(p)).sort((a, b) => a.stock - b.stock),
     stock: db.products.reduce((n, p) => n + p.stock, 0),
   }
 }

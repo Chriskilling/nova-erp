@@ -1,3 +1,4 @@
+import {lowStock} from './domain/model'
 import { balance } from './domain/commands'
 import { date, stats, type DB, type Product, type Customer, type User } from './domain/model'
 import { cats } from './locales'
@@ -84,7 +85,7 @@ export function businessRows(db: DB, scope: string, f: Filters) {
         (scope === 'products'
           ? (status === 'on') === p.active
           : status === 'low'
-            ? p.stock <= p.threshold
+            ? lowStock(p)
             : status === 'empty'
               ? !p.stock
               : p.stock > p.threshold)),

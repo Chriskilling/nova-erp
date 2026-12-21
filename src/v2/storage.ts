@@ -6,13 +6,12 @@ import { type DB, menus } from '../domain/model'
 import { books, main, type Extension, type Book, type RecordRow, rights, extras } from './schema'
 import { demo } from './demo'
 export const dbKey = 'nova.db.v1'
-export function upgrade(db: DB, fresh = false) {
+export function upgrade(db: DB, fresh = false, now=Date.now()) {
   if (db.v2) {
     if (db.v2.version !== 2) throw Error('invalid')
     return db
   }
   if (!valid(db)) throw Error('invalid')
-  const now = Date.now()
   const v: Extension = {
     version: 2,
     books: Object.fromEntries(books.map((b) => [b, [] as RecordRow[]])) as Extension['books'],
@@ -75,7 +74,7 @@ export function upgrade(db: DB, fresh = false) {
       phone: '0100000' + (1000 + i),
       email: 's' + i + '@example.invalid',
       level: '普通',
-      address: '星澜物流园 ' + (i + 1) + ' 号',
+      address: ['深圳','广州','东莞','杭州','苏州'][i%5]+'星澜物流园 ' + (i + 1) + ' 号', note:i%2?'月结 30 天':'到货结算',
     }),
   )
   v.books.navigation = menus.map((id, i) => ({ id, name: '', code: id, active: true, sort: i }))
@@ -176,9 +175,9 @@ export function upgrade(db: DB, fresh = false) {
     Object.assign(c, {
       owner: 'sales',
       code: 'CU-' + c.id,
-      level: '普通',
-      origin: '线上',
-      kind: '企业',
+      level: fresh&&i%5===0?'重点':'普通',
+      origin:fresh&&i%3===0?'展会':'线上',
+      kind:fresh&&i%4===0?'门店':'企业',
       contact: fresh
         ? '许乔方顾夏林叶沈'[i % 8] + '青舟岚云宁禾予星悠川'[Math.floor(i / 8) % 10]
         : (c.contact ?? ''),
@@ -239,7 +238,7 @@ export function save(db: DB, storage = localStorage) {
     )
   }
 }
-export const fresh = () => upgrade(seed(Date.now(), true), true)
+export const fresh = (now=Date.now()) => upgrade(seed(now,true),true,now)
 export const originalData = () => localStorage.getItem(dbKey)
 export const previousData = () => localStorage.getItem(dbKey + '.backup')
 export function read(storage = localStorage, authorize?: (d: DB) => boolean) {

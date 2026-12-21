@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {lowStock} from '../domain/model'
 import { ref, computed } from 'vue'
 import { useApp } from '../store'
 import { date, money, type Product } from '../domain/model'
@@ -41,7 +42,7 @@ const emit = defineEmits(['close'])
       <div class="vline" v-for="w in v.books.warehouses" :key="w.id">
         {{ w.name }}<b>{{ balance(p, w.id) }}</b>
         <router-link
-          v-if="balance(p, w.id) <= p.threshold && w.active && s.can('purchase.create')"
+          v-if="lowStock(p,balance(p,w.id)) && w.active && s.can('purchase.create')"
           :to="'/purchase?new=1&sku=' + p.id + '&wh=' + w.id"
           >{{ T('purchase') }} ＋</router-link
         >

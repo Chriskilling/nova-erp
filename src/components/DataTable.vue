@@ -186,11 +186,11 @@ watch([page, size], () => {
 <template>
   <div v-if="columns" class="tablebar8" :class="{ expanded8: full }">
     <span
-      >{{ translate(tableKey || '') }}
+      >{{full?translate(tableKey || ''):L('表格视图','Table view')}}
       <small>{{
         selected.length
           ? L('已选 ' + selected.length, selected.length + ' selected')
-          : L('共 ' + total + ' 条', total + ' records')
+          : full?L('共 ' + total + ' 条',total+' records'):''
       }}</small></span
     >
     <TableTools
@@ -250,7 +250,7 @@ watch([page, size], () => {
               @pointercancel="drag = undefined"
             />
           </th>
-          <th v-if="action" :class="{ lock8: keepActions }" style="right: 0">
+          <th v-if="action" :class="{ lock8: keepActions }" :style="{right:keepActions?'0':'auto'}">
             {{ L('操作', 'Actions') }}
           </th>
         </tr>
@@ -275,7 +275,7 @@ watch([page, size], () => {
               >{{ c.meta.format ? c.meta.format(row) : c.meta.value(row) }}</slot
             >
           </td>
-          <td v-if="action" :class="{ lock8: keepActions }" style="right: 0">
+          <td v-if="action" :class="{ lock8: keepActions }" :style="{right:keepActions?'0':'auto'}">
             <slot name="actions" :row="row" />
           </td>
         </tr>

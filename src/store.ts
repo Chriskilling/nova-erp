@@ -14,9 +14,10 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { L, T, i18n } from './locales'
 import { allowed, snapshot, submit } from './api'
 import type { DB } from './domain/model'
-const prefs = 'nova.prefs.v1'
+import {prefs,publicLang} from './publicConfig'
 export const useApp = defineStore('app', () => {
   // Rejected commands cannot write their partial snapshots back to storage.
+  const guide=ref(false)
   const failures = ref<Audit[]>([])
   const failure = shallowRef<Fault>(),
     epoch = ref(0)
@@ -55,7 +56,7 @@ export const useApp = defineStore('app', () => {
     const p = JSON.parse(localStorage.getItem(prefs) || '{}')
     dark.value = !!p.dark
     brand.value = [0, 1, 2].includes(p.brand) ? p.brand : 0
-    lang.value = p.lang === 'en' ? 'en' : 'zh'
+    lang.value = publicLang()??(p.lang === 'en' ? 'en' : 'zh')
     compact.value = !!p.compact
   } catch {
     ElMessage.warning(T('saveError'))
@@ -63,6 +64,7 @@ export const useApp = defineStore('app', () => {
   watchEffect(() => {
     const root = document.documentElement
     root.classList.toggle('dark', dark.value)
+    if(publicLang()&&publicLang()!==lang.value){const url=new URL(location.href);url.hash=url.hash.replace(/([?&]lang=)(en|zh)(?=&|$)/,'$1'+lang.value);history.replaceState(history.state,'',url)}
     root.lang = lang.value === 'zh' ? 'zh-CN' : 'en'
     root.style.setProperty('--el-color-primary', color.value)
     for (const n of [3, 5, 7, 8, 9])
@@ -230,7 +232,7 @@ export const useApp = defineStore('app', () => {
       await run(failed.value ? 'recover' : 'settings.reset')
   }
   return {
-    actions: workflows(run),
+    guide,actions: workflows(run),
     db,
     failure,
     epoch,

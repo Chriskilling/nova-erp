@@ -69,9 +69,14 @@ export function installRoutes(s: ReturnType<typeof useApp>) {
     },
     { immediate: true, flush: 'sync' },
   )
+  router.afterEach((to, _from, failure) => {
+    if (!failure && to.path === '/showcase') location.reload()
+  })
   router.beforeEach((to, from) => {
     if (s.user && to.fullPath !== from.fullPath && !confirmDiscard()) return false
     if (s.user && from.name && to.path !== from.path) offsets.set(from.path, window.scrollY)
+    if (to.path === '/showcase') return true
+    if(to.query.lang==='en'||to.query.lang==='zh')s.lang=to.query.lang
     if (!s.user) return to.path === '/login' || '/login'
     if (to.path === '/' || to.path === '/login') return '/home'
     if (

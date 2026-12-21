@@ -157,7 +157,7 @@ onUnmounted(() => window.removeEventListener('click', hide))
       <button @click="router.push(t.url)">{{ T(t.name) }} {{ t.id }}</button
       ><button v-if="t.path !== '/home'" @click="manage(t.path)">×</button>
     </div>
-    <button class="more" @click.stop="show($event, r.path)">•••</button>
+    <button class="more" :aria-label="L('页签操作','Tab actions')" @click.stop="show($event, r.path)">•••</button>
   </div>
   <section
     class="vcontext panel"

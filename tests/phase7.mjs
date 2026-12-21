@@ -2,7 +2,7 @@ import { chromium } from 'playwright-core'
 import { mkdirSync } from 'node:fs'
 import assert from 'node:assert/strict'
 const base = process.env.BASE || 'http://127.0.0.1:5177/'
-const browser = await chromium.launch({ channel: process.env.CHANNEL || 'chrome' })
+const browser = await chromium.launch({ channel: process.env.CHANNEL || 'chrome', executablePath:process.env.BROWSER_PATH })
 const label = process.argv[2] || 'after'
 const dir = process.env.SCREENSHOT_DIR || 'docs/screenshots/phase7/' + label
 mkdirSync(dir, { recursive: true })
@@ -21,9 +21,9 @@ try {
     })
     const shot = async (name) => p.screenshot({ path: dir + '/' + width + '-' + name + '.png' })
     await p.goto(base)
-    await p.getByText('一键进入管理员工作台').waitFor()
+    await p.getByText('立即体验系统').waitFor()
     if (width === 1280) await shot('login')
-    await p.getByText('一键进入管理员工作台').click()
+    await p.getByText('立即体验系统').click()
     await p.locator('canvas').first().waitFor()
     for (const path of [
       'dashboard',

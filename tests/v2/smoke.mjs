@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 mkdirSync('.temp/v2', { recursive: true })
 const errors = []
 const base = process.env.BASE || 'http://127.0.0.1:5192/'
-const b = await chromium.launch({ channel: 'chrome' })
+const b = await chromium.launch({ channel: process.env.CHANNEL || 'chrome', executablePath:process.env.BROWSER_PATH })
 const p = await b.newPage({ viewport: { width: 1440, height: 900 } })
 p.on('pageerror', (e) => errors.push(e.message)).on('console', (m) => {
   if (['error', 'warning'].includes(m.type())) errors.push(m.text().slice(0, 160))
@@ -12,7 +12,7 @@ p.on('pageerror', (e) => errors.push(e.message)).on('console', (m) => {
 p.setDefaultTimeout(7000)
 try {
   await p.goto(base)
-  await p.getByText('一键进入管理员工作台').click()
+  await p.getByText('立即体验系统').click()
   for (const path of [
     ...'home dashboard products categories brands specs purchase receipts back suppliers orders dispatch refund customers inventory inventory/logs warehouses transfer counting approval inbox bulletins salesReport buyReport stockReport analysis system/users system/roles departments jobs navigation dictionary audit sessions settings'.split(
       ' ',

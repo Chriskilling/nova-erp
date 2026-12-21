@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {lowStock} from '../domain/model'
 import { computed, ref, watch } from 'vue'
 import { useApp } from '../store'
 import { T, L, cats } from '../locales'
@@ -66,7 +67,7 @@ const result = computed(() => {
     if (stock || analysis) {
       const n = wh.value ? balance(p, wh.value) : p.stock
       amount += n
-      if (n <= p.threshold) low++
+      if (lowStock(p,n)) low++
       add(L('当前库存', 'On hand'), p.sku + ' ' + p.name, n)
       if (analysis) add(product, p.sku + ' ' + p.name, 0)
       if (stock)

@@ -47,35 +47,40 @@ import App from './App.vue'
 import { useApp } from './store'
 import { router, installRoutes } from './router'
 import { dbKey } from './api'
-const app = createApp(App).use(createPinia()).use(i18n)
-for (const component of [
-  ElButton,
-  ElConfigProvider,
-  ElDialog,
-  ElDrawer,
-  ElDivider,
-  ElDropdown,
-  ElDropdownItem,
-  ElDropdownMenu,
-  ElEmpty,
-  ElIcon,
-  ElInput,
-  ElPagination,
-  ElPopover,
-  ElProgress,
-  ElRadioButton,
-  ElRadioGroup,
-  ElSwitch,
-  ElTimeline,
-  ElTimelineItem,
-])
-  app.component(component.name!, component)
-const s = useApp()
-window.addEventListener('storage', (e) => {
-  if (e.key === dbKey || e.key === null) void s.synchronize()
-})
-s.load().then(() => {
+import { credentials } from './auth'
+import { sandbox } from './publicConfig'
+export async function start(trial: boolean) {
+  const app = createApp(App).use(createPinia()).use(i18n)
+  for (const component of [
+    ElButton,
+    ElConfigProvider,
+    ElDialog,
+    ElDrawer,
+    ElDivider,
+    ElDropdown,
+    ElDropdownItem,
+    ElDropdownMenu,
+    ElEmpty,
+    ElIcon,
+    ElInput,
+    ElPagination,
+    ElPopover,
+    ElProgress,
+    ElRadioButton,
+    ElRadioGroup,
+    ElSwitch,
+    ElTimeline,
+    ElTimelineItem,
+  ])
+    app.component(component.name!, component)
+  const s = useApp()
+  window.addEventListener('storage', (e) => {
+    if (e.key === dbKey || e.key === null) void s.synchronize()
+  })
+  await s.load()
+  if (sandbox && trial && !s.user && !s.failed) await s.login(credentials.name)
   installRoutes(s)
   app.use(router)
-  router.isReady().then(() => app.mount('#app'))
-})
+  await router.isReady()
+  app.mount('#app')
+}

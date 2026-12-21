@@ -3,7 +3,7 @@ import { mkdirSync } from 'node:fs'
 mkdirSync('.temp/v2', { recursive: true })
 import assert from 'node:assert/strict'
 const base = process.env.BASE || 'http://127.0.0.1:5192/'
-const b = await chromium.launch({ channel: 'chrome' }),
+const b = await chromium.launch({ channel: process.env.CHANNEL || 'chrome', executablePath:process.env.BROWSER_PATH }),
   p = await b.newPage({ viewport: { width: 1440, height: 900 } }),
   errors = []
 p.on('pageerror', (e) => errors.push(e.message)).on('console', (m) => {
@@ -43,9 +43,15 @@ async function check(id, expected) {
 }
 try {
   await p.goto(base)
-  await click('一键进入管理员工作台')
+  await click('立即体验系统')
   await at('canvas').first().waitFor()
   assert(p.url().includes('/home'))
+  async function salesFen(){
+    await go('salesReport')
+    const value=await at('main .vstat strong').nth(1).innerText()
+    return Math.round(Number(value.replace(/[^0-9.]/g,''))*100)
+  }
+  const initialSales=await salesFen()
   await role('采购员')
   await go('purchase')
   await click('＋ 新建采购订单')
@@ -96,11 +102,16 @@ try {
   await role('仓管员')
   await go('orders/' + so)
   await confirm('发货')
+  assert.equal(await check(id,'closed'),baseline+97)
+  const shipment=(await db()).logs.find(x=>x.source===so&&x.delta===-3)
+  assert(shipment&&shipment.after===shipment.before-3)
   await role('销售员')
   await go('orders/' + so)
   await confirm('完成')
   assert.equal((await db()).orders[0].status, 'done')
   await role('管理员')
+  const final=await db()
+  assert.equal(await salesFen(),initialSales+final.orders[0].totalFen)
   await go('audit')
   await at('tbody tr').first().waitFor()
   assert((await db()).v2.audit.some((x) => x.source === id && x.action === 'purchase.receive'))

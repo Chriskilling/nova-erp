@@ -1,7 +1,7 @@
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 const base = process.env.BASE || 'http://127.0.0.1:5192/'
-const browser = await chromium.launch({ channel: 'chrome' })
+const browser = await chromium.launch({ channel: process.env.CHANNEL || 'chrome', executablePath:process.env.BROWSER_PATH })
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
   page.setDefaultTimeout(8000)
@@ -12,7 +12,7 @@ try {
       if (m.type() === 'error') errors.push(m.text())
     })
   await page.goto(base)
-  await page.getByText('一键进入管理员工作台').click()
+  await page.getByText('立即体验系统').click()
   await page.locator('canvas').first().waitFor()
   const db = await page.evaluate(() => JSON.parse(localStorage['nova.db.v1']))
   const { docs, receipts } = db.v2

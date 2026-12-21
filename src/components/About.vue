@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { version } from '../auth'
+import {version,repo} from '../publicConfig'
 import { L, T } from '../locales'
 import { useApp } from '../store'
 const open = defineModel<boolean>()
@@ -32,7 +32,7 @@ const s = useApp()
         )
       }}
     </p>
-    <a href="https://github.com/Chriskilling/nova-erp" target="_blank" rel="noopener noreferrer"
+    <a :href="repo" target="_blank" rel="noopener noreferrer"
       >GitHub ↗</a
     >
     <template #footer

@@ -14,6 +14,7 @@ const s = useApp(),
     width?: number
     initial?: string
   }>()
+const expanded = ref(false)
 const segment = ref('')
 const groups = computed(() =>
   props.name.endsWith('Report') || props.name === 'analysis'
@@ -36,10 +37,7 @@ watch(
   (x) => (q.value = x || ''),
 )
 watch([q, segment], () => (page.value = 1))
-watch(
-  filtered,
-  () => (page.value=1),
-)
+watch(filtered, () => (page.value = 1))
 const columns = computed(() =>
   props.labels.map((label, i) => ({
     key: 'field' + i,
@@ -71,19 +69,29 @@ function reset() {
   <section class="panel">
     <div class="vbar">
       <input
-        type="search" @keydown.enter.prevent="page=1" :aria-label="L('搜索','Search')"
+        type="search"
+        @keydown.enter.prevent="page = 1"
+        :aria-label="L('搜索', 'Search')"
         v-model="q"
         :placeholder="L('搜索单号、名称等', 'Search records')"
       /><select v-if="groups.length" v-model="segment">
         <option value="">{{ L('全部维度', 'All dimensions') }}</option>
         <option v-for="g in groups" :key="g">{{ g }}</option></select
-      ><slot name="filters" /><el-button @click="reset">{{ L('重置', 'Reset') }}</el-button>
+      ><el-button
+        v-if="$slots.filters"
+        class="ledger-toggle"
+        :aria-expanded="expanded"
+        @click="expanded = !expanded"
+        >{{ expanded ? L('收起', 'Less') : L('筛选', 'Filters') }}</el-button
+      >
+      <div class="ledger-fields" :class="{ expanded }"><slot name="filters" /></div>
+      <el-button @click="reset">{{ L('重置', 'Reset') }}</el-button>
       <el-button
         v-if="s.can(name + '.export')"
         :disabled="!filtered.length"
         @click="exportRows(s, name, labels, filtered)"
         >{{ T('export') }} Excel</el-button
-      ><small>{{ filtered.length }} {{ L('条', 'records') }}</small>
+      ><small v-if="q || segment">{{ filtered.length }} {{ L('条', 'records') }}</small>
     </div>
     <DataTable
       :rows="filtered"

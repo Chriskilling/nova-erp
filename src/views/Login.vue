@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { User, Lock, Right } from '@element-plus/icons-vue'
 import { useApp } from '../store'
 import { L, T } from '../locales'
+import {sandbox,version} from '../publicConfig'
 import Appearance from '../components/Appearance.vue'
 import { auth, credentials, abilities, position } from '../auth'
 const s = useApp(),
@@ -23,13 +24,12 @@ function enter() {
     <section class="hero">
       <div class="brand"><img src="/nova.svg" alt="" />Nova ERP</div>
       <div class="intro">
-        <small>INVENTORY &nbsp; / &nbsp; SALES &nbsp; / &nbsp; INSIGHTS</small>
-        <h1>{{ L('让每一笔生意，', 'Every order,') }}<br />{{ L('清晰可见。', 'in focus.') }}</h1>
+        <h1>{{L('一套系统，','Purchasing, sales')}}<br/>{{L('管理采购、销售与库存','and stock in sync')}}</h1>
         <p>
           {{
             L(
-              '连接商品、库存与订单，掌握经营全貌。',
-              'Connect products, inventory and orders in one workspace.',
+              '从采购审批到仓库发货，清晰掌握每一笔业务的进展。',
+              'Follow every order from purchase approval to warehouse dispatch.',
             )
           }}
         </p>
@@ -81,10 +81,10 @@ function enter() {
           />
         </g>
       </svg>
-      <footer>© 2026 Nova ERP</footer>
+      <footer>Nova ERP · v{{version}}</footer>
     </section>
     <section class="signin">
-      <div class="tools"><Appearance /></div>
+      <div class="tools"><a href="#/showcase">{{L('产品介绍','Overview')}}</a><Appearance /></div>
       <form @submit.prevent="enter()">
         <div class="brand"><img src="/nova.svg" alt="" />Nova ERP</div>
         <h1>{{ L('欢迎回来', 'Welcome back') }}</h1>
@@ -115,23 +115,13 @@ function enter() {
         <p v-if="error" class="danger" role="alert">
           {{ L('用户名或密码错误，请重新输入', 'Incorrect username or password. Try again.') }}
         </p>
-        <el-button type="primary" :loading="s.busy" native-type="submit"
-          >{{ L('登录', 'Sign in') }}<el-icon><Right /></el-icon
-        ></el-button>
-        <el-divider>{{ L('或', 'OR') }}</el-divider>
-        <el-button plain type="primary" :disabled="s.busy" @click="choosing = true">{{
-          L('快速体验', 'Explore by role')
-        }}</el-button>
-        <div class="notice">
-          <button
-            type="button"
-            class="direct"
-            :disabled="s.busy"
-            @click="s.login(credentials.name)"
-          >
-            {{ L('一键进入管理员工作台', 'Open admin workspace') }}
-          </button>
-          <div>{{ credentials.name }}　/　{{ credentials.password }}</div>
+        <el-button :type="sandbox?'default':'primary'" :loading="s.busy" native-type="submit">{{ L('登录','Sign in') }}<el-icon><Right/></el-icon></el-button>
+        <template v-if="sandbox">
+        <el-divider>{{ L('或','OR') }}</el-divider>
+        <el-button class="direct" type="primary" :loading="s.busy" @click="s.login(credentials.name)">{{ L('立即体验系统','Try Nova ERP') }}</el-button>
+        <el-button plain :disabled="s.busy" @click="choosing=true">{{ L('选择体验角色','Choose a role') }}</el-button>
+        </template>
+        <div class="notice"><div v-if="sandbox">{{ credentials.name }}　/　{{ credentials.password }}</div>
           {{
             L(
               '当前为产品体验环境，数据仅保存在当前浏览器。请勿使用真实密码或录入敏感业务资料。',
@@ -140,10 +130,10 @@ function enter() {
           }}
         </div>
       </form>
-      <el-dialog
+      <el-dialog v-if="sandbox"
         v-model="choosing"
         width="min(850px,94vw)"
-        :title="L('选择体验身份', 'Choose a role')"
+        :title="L('选择体验身份', 'Explore by role')"
         class="identity"
         destroy-on-close
       >

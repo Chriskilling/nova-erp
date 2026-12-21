@@ -2,7 +2,7 @@ import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 mkdirSync(process.env.SCREENSHOT_DIR || '.temp', { recursive: true })
-const browser = await chromium.launch({ channel: process.env.CHANNEL || 'chrome' })
+const browser = await chromium.launch({ channel: process.env.CHANNEL || 'chrome', executablePath:process.env.BROWSER_PATH })
 const p = await browser.newPage({ viewport: { width: 1440, height: 940 } })
 p.setDefaultTimeout(6000)
 const errors = []
@@ -44,7 +44,7 @@ const submit = async (q) => {
 }
 try {
   await p.goto(base)
-  await tx('一键进入管理员工作台').waitFor({ timeout: 25000 })
+  await tx('立即体验系统').waitFor({ timeout: 25000 })
   await at('input').first().fill('admin')
   await at('input').last().fill('nova2026')
   await click('登录')
@@ -118,7 +118,8 @@ try {
   await click('查询')
   await wait(350)
   assert.equal(await at('tbody tr').count(), 14)
-  await at('tbody tr').first().getByText('取消订单').click()
+  await at('tbody tr').first().locator('.more-order').click()
+  await at('.el-dropdown-menu__item:visible').filter({hasText:'取消订单'}).click()
   await confirm()
   assert.equal((await db()).orders[0].status, 'cancelled')
   assert.equal(await at('tbody tr').count(), 13)
@@ -181,7 +182,7 @@ try {
   assert.equal(await p.evaluate(() => localStorage.getItem('nova.db.v1')), '{broken')
   await click('重置体验数据')
   await confirm()
-  await tx('一键进入管理员工作台').waitFor()
+  await tx('立即体验系统').waitFor()
   assert.equal((await db()).products.length, 150)
   assert.deepEqual(errors, [])
   console.log('Malformed storage and confirmed recovery passed')

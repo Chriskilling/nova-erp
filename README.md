@@ -1,17 +1,21 @@
-# Nova ERP 2.1
+# Nova ERP 2.2
 
-[English](README.en.md) · [验收记录](docs/v2.1/ACCEPTANCE.md) · [交付报告](docs/v2.1/FINAL_REPORT.md) · [更新日志](CHANGELOG.md)
+[English](README.en.md) · [验收记录](docs/v2.2/ACCEPTANCE.md) · [交付报告](docs/v2.2/FINAL_REPORT.md) · [更新日志](CHANGELOG.md)
 
 一套可以在浏览器里走完采购、仓储、销售和退货流程的多仓进销存前端。以虚构的星澜商贸为例，用六种岗位核对同一笔业务从申请到报表的变化。
 
-![Nova ERP 工作台](docs/screenshots/v2.1/03-workbench.png)
+![Nova ERP 工作台](docs/screenshots/v2.2/04-workbench.png)
+
+[本地商业介绍页](http://127.0.0.1:5291/#/showcase) · [操作视频](portfolio/video/nova-v2.2.mp4) · [部署手册](docs/v2.2/DEPLOYMENT.md) · [Spring Boot 接入](docs/v2.2/BACKEND_INTEGRATION.md)
+
+本地链接需先按下文启动。尚未发布公网。进入工作台后点击**体验指南**，可任选一分钟概览、采购入库或销售发货。英文直达在 #/showcase 或 #/login 后添加 ?lang=en。上线后通过 VITE_PUBLIC_SITE_URL 配置实际地址，其他公开配置见 .env.example。自定义 Chrome 路径可设置 BROWSER_PATH。
 
 ## 业务与交互
 
 - 商品、规格、供应商与客户档案，支持 Excel 预检、错误行修正和批量导入。
 - 采购分批收货、销售发货与完成、双向退货、跨仓调拨、盘点差异和审批记录。
 - 岗位待办与消息直达筛选列表。库存预警默认按 SKU 总库存计算，选仓后按分仓余额计算。
-- 可保存列宽、排序布局和密度，支持全屏、多页 PDF、打印及中英文和明暗主题。[查看界面](docs/screenshots/v2.1/)
+- 可保存列宽、排序布局和密度，支持全屏、多页 PDF、打印及中英文和明暗主题。[查看界面](docs/screenshots/v2.2/)
 
 ~~~mermaid
 flowchart LR
@@ -36,7 +40,7 @@ flowchart LR
 
 ## 快速开始
 
-使用 Node 22.13+ 的 22.x、npm 10 和现代 Chrome。进入仓库根目录运行以下命令。
+使用 Node 22.23+ 的 22.x、npm 10 和现代 Chrome。进入仓库根目录运行以下命令。
 
 ~~~sh
 npm ci
@@ -73,6 +77,8 @@ npm run test:e2e
 npm run test:phase8
 npm run test:v2
 npm run test:v21
+npm run test:v22
+npm run shots:v22
 ~~~
 
 部署时完整保留 dist 目录内的相对路径、字体与动态模块，将其内容放入 HTTPS 站点根目录或 /nova/。使用 Hash 路由，例如 /nova/#/orders/SO-260918。使用本地 HTTP 预览时请用回环地址。
@@ -83,7 +89,7 @@ npm run test:v21
 - src/domain、src/v2 和 src/mock 包含领域命令、扩展业务、校验和样本。
 - tests 包含 Vitest 与 Playwright 脚本。[历史版本说明](docs/history/README.md)和[原作品集](portfolio/v2/README.md)保留。
 
-后续可逐步接入 NestJS 会话、授权、分页查询、数据库事务和备份恢复。详见[贡献指南](CONTRIBUTING.md)。
+后续可逐步接入 Spring Boot 会话、授权、分页查询、数据库事务和备份恢复。详见[贡献指南](CONTRIBUTING.md)。
 
 ## 许可证
 

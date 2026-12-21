@@ -1,7 +1,7 @@
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 const base = process.env.BASE || 'http://127.0.0.1:5177/'
-const browser = await chromium.launch({ channel: process.env.CHANNEL || 'chrome' })
+const browser = await chromium.launch({ channel: process.env.CHANNEL || 'chrome', executablePath:process.env.BROWSER_PATH })
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } })
 const errors = []
 page.on('pageerror', (e) => errors.push(e.message))
@@ -23,7 +23,7 @@ const decide = async (accept, action) => {
 }
 try {
   await page.goto(base)
-  await text('一键进入管理员工作台').waitFor()
+  await text('立即体验系统').waitFor()
   await page.evaluate(() => {
     const old = Storage.prototype.setItem
     Storage.prototype.setItem = function (k, v) {
@@ -34,10 +34,10 @@ try {
       return old.call(this, k, v)
     }
   })
-  await text('一键进入管理员工作台').click()
+  await text('立即体验系统').click()
   await text('无法保存会话，请检查浏览器存储后重试').waitFor()
   assert(page.url().endsWith('/login'))
-  await text('一键进入管理员工作台').click()
+  await text('立即体验系统').click()
   await at('canvas').first().waitFor()
   await at('nav').getByText('数据概览',{exact:true}).click()
   await at('.dash').waitFor()
@@ -91,7 +91,7 @@ try {
   await at('.profile').click()
   await text('退出登录').click()
   await page.reload()
-  await text('一键进入管理员工作台').waitFor()
+  await text('立即体验系统').waitFor()
   assert.deepEqual(errors, [])
   console.log(
     'Phase 7 session retry, KPI links, drafts, role selection, filters, disable cancellation, restricted home and logout passed',

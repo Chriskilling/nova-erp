@@ -1,7 +1,7 @@
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 const base = process.env.BASE || 'http://127.0.0.1:5192/',
-  b = await chromium.launch({ channel: 'chrome' }),
+  b = await chromium.launch({ channel: process.env.CHANNEL || 'chrome', executablePath:process.env.BROWSER_PATH }),
   p = await b.newPage({ viewport: { width: 1440, height: 900 } })
 const errors = []
 p.on('pageerror', (e) => errors.push(e.message)).on('console', (m) => {
@@ -35,7 +35,7 @@ async function confirm(t) {
 }
 try {
   await p.goto(base)
-  await click('一键进入管理员工作台')
+  await click('立即体验系统')
   await at('canvas').first().waitFor()
   await go('products')
   await at('.filters input').first().fill('NV-1002')

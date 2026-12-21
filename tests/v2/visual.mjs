@@ -2,7 +2,7 @@ import { chromium } from 'playwright-core'
 import { mkdirSync } from 'node:fs'
 import assert from 'node:assert/strict'
 const base = process.env.BASE || 'http://127.0.0.1:5192/'
-const b = await chromium.launch({ channel: 'chrome' }),
+const b = await chromium.launch({ channel: process.env.CHANNEL || 'chrome', executablePath:process.env.BROWSER_PATH }),
   errors = []
 const dir = process.env.SHOTS || 'portfolio/v2/screenshots'
 mkdirSync(dir, { recursive: true })
@@ -43,7 +43,7 @@ async function setup(w, h, scale) {
     wait = (n) => p.waitForTimeout(n),
     click = (t) => p.getByText(t, { exact: true }).last().click()
   await p.goto(base)
-  await click('一键进入管理员工作台')
+  await click('立即体验系统')
   await a('canvas').first().waitFor()
   async function go(path) {
     await p.goto(base + '#/' + path)

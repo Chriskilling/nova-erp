@@ -103,5 +103,12 @@ export function demo(db: DB, now: number) {
     now,
   )
   v.messages = v.messages.filter((m) => m.time >= now - 14 * day)
+  // Keep the last few notices unread per recipient, only on fresh initialization.
+  const unread=new Map<string,number>()
+  for(const m of v.messages){
+    const count=unread.get(m.actor)??0
+    m.read=count>=5
+    unread.set(m.actor,count+1)
+  }
   db.logs.sort((a, b) => b.time - a.time)
 }

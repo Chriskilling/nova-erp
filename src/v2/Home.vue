@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { lowStock } from '../domain/model'
+import { workItems } from './tasks'
+import { sandbox } from '../publicConfig'
 import { queries } from '../services'
 import { computed, ref, onActivated } from 'vue'
 import { Tickets, Box, Van, Warning, Message, RefreshLeft } from '@element-plus/icons-vue'
@@ -48,7 +51,7 @@ const cards = computed(() =>
       key: 'inventory',
       icon: Warning,
       label: L('库存预警', 'Low stock'),
-      n: s.db.products.filter((p) => p.stock <= p.threshold).length,
+      n: s.db.products.filter((p) => lowStock(p)).length,
       url: '/inventory?status=low',
     },
     ...(['refund', 'back'] as const).map((k) => ({
@@ -67,23 +70,7 @@ const cards = computed(() =>
     },
   ].filter((x) => s.can(x.key)),
 )
-const tasks = computed(() => [
-  ...pending.value.map((d) => ({ id: d.id, label: T(d.kind), url: '/approval?id=' + d.id })),
-  ...v.value.docs
-    .filter(
-      (d) =>
-        s.can(d.kind) &&
-        ((d.owner === s.actor && d.approval === 'rejected') ||
-          (d.approval === 'approved' &&
-            d.state !== 'closed' &&
-            d.state !== 'cancelled' &&
-            s.can(d.kind + '.execute'))),
-    )
-    .map((d) => ({ id: d.id, label: T(d.kind), url: '/' + d.kind + '?id=' + d.id })),
-  ...s.db.orders
-    .filter((o) => o.status === 'pending' && s.can('orders.ship'))
-    .map((o) => ({ id: o.id, label: T('pending'), url: '/orders/' + o.id })),
-])
+const tasks = computed(() => workItems(s.db, s.actor, s.can, pending.value))
 const shortcuts = computed(() =>
   [
     'products.create',
@@ -147,36 +134,43 @@ const show = ref(false)
         }}{{ L('，', ', ') }}{{ u.name }}
       </h1>
       <small
-        >{{ date(now.getTime()).slice(0, 10) }}　 /　{{
-          v.books.departments.find((x) => x.id === u.dept)?.name
-        }}
-        · {{ v.books.jobs.find((x) => x.id === u.job)?.name }}　 /　{{
-          T(u.roleId) === u.roleId ? s.role?.name : T(u.roleId)
-        }}</small
+        >{{ date(now.getTime()).slice(0, 10) }} ·
+        {{ v.books.departments.find((x) => x.id === u.dept)?.name }} ·
+        {{ T(u.roleId) === u.roleId ? s.role?.name : T(u.roleId) }}</small
       >
     </div>
-    <router-link style="margin-left: auto" to="/settings"
-      >{{ L('个人中心', 'Profile') }} →</router-link
-    >
+    <div class="welcome-links">
+      <el-button v-if="sandbox" plain type="primary" @click="s.guide = true">{{
+        L('体验指南', 'Quick tour')
+      }}</el-button
+      ><router-link to="/settings">{{ L('个人中心', 'Profile') }} →</router-link>
+    </div>
   </section>
-  <div class="vgrid" style="grid-template-columns: repeat(auto-fit, minmax(148px, 1fr))">
-    <router-link class="panel vstat" v-for="c in cards" :key="c.key" :to="c.url"
+  <div class="metrics22 panel">
+    <router-link
+      class="vstat"
+      v-for="(c, i) in cards"
+      :class="{ secondary: i >= 4 }"
+      :key="c.key"
+      :to="c.url"
       ><el-icon><component :is="c.icon" /></el-icon><small>{{ c.label }}</small
       ><strong>{{ c.n }}</strong></router-link
     >
   </div>
   <section class="panel" v-if="shortcuts.length">
     <div class="vbar" style="margin: 0">
-      <b>{{ L('快捷新建', 'Quick create') }}</b><router-link
+      <b>{{ L('快捷操作', 'Quick actions') }}</b><router-link
         class="vbtn"
         v-for="x in shortcuts"
         :key="x.key"
         :to="x.url"
         >＋ {{ x.label }}</router-link
+      ><router-link class="vbtn" v-if="s.can('inventory')" to="/inventory"
+        >{{ L('库存查询', 'Stock lookup') }} →</router-link
       >
     </div>
   </section>
-  <div class="vsplit">
+  <div class="vsplit home-split">
     <section class="panel" v-if="sales || s.can('purchase') || s.can('logs')">
       <div class="vbar">
         <h2 style="margin: 0 auto 0 0">
@@ -200,13 +194,14 @@ const show = ref(false)
     <section class="panel">
       <h2>{{ L('我的待办', 'My tasks') }} · {{ tasks.length }}</h2>
       <router-link
-        class="vline"
-        v-for="x in tasks.slice(0, show ? tasks.length : 5)"
+        class="vline work-item"
+        v-for="x in tasks.slice(0, show ? tasks.length : 3)"
         :key="x.id"
         :to="x.url"
-        ><span>{{ x.label }}</span
+        ><b>{{ x.subject }}</b
+        ><small>{{ x.label }}</small
         ><small>{{ x.id }} →</small></router-link
-      ><button class="vbtn" v-if="tasks.length > 5" @click="show = !show">
+      ><button class="vbtn" v-if="tasks.length > 3" @click="show = !show">
         {{ show ? L('收起', 'Collapse') : L('查看更多', 'View more') }}</button
       ><small v-if="!tasks.length">—</small>
     </section>

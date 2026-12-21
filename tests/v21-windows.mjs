@@ -1,7 +1,7 @@
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 const base = process.env.BASE || 'http://localhost:5291/'
-const browser = await chromium.launch({ channel: 'chrome' }),
+const browser = await chromium.launch({ channel: process.env.CHANNEL || 'chrome', executablePath:process.env.BROWSER_PATH }),
   ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } })
 const a = await ctx.newPage(),
   b = await ctx.newPage(),
@@ -44,7 +44,7 @@ try {
     })
   })
   await a.goto(base)
-  await click(a, '一键进入管理员工作台')
+  await click(a, '立即体验系统')
   await a.locator('canvas').first().waitFor()
   await go(b, 'orders')
   await go(a, 'orders')
